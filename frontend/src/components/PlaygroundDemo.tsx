@@ -148,8 +148,21 @@ const TONE: Record<Tone, { icon: LucideIcon; cls: string; label: string }> = {
   gain: { icon: CheckCircle2, cls: "text-emerald-600 dark:text-emerald-400", label: "Benefit" },
 };
 
+/** On phones A and B stack in one column, so each cell says which side it is. */
+function Side({ side, children }: { side: "a" | "b"; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <div className={clsx("mb-1 flex items-center gap-1.5 text-[11px] font-semibold md:hidden", side === "b" ? "text-indigo-600 dark:text-indigo-400" : "text-zinc-500")}>
+        <span className={clsx("grid h-4 w-4 place-items-center rounded text-[10px] text-white", side === "b" ? "bg-indigo-600" : "bg-zinc-600")}>{side.toUpperCase()}</span>
+        {side === "b" ? "Enterprise Context Layer" : "Typical setup"}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function Tile({ t, side }: { t?: TileData; side: "a" | "b" }) {
-  if (!t) return <div className={clsx("rounded-lg p-3", side === "b" ? "bg-indigo-50/40 dark:bg-indigo-500/5" : "bg-zinc-50 dark:bg-zinc-800/30")} />;
+  if (!t) return <div className={clsx("hidden rounded-lg p-3 md:block", side === "b" ? "bg-indigo-50/40 dark:bg-indigo-500/5" : "bg-zinc-50 dark:bg-zinc-800/30")} />;
   const tone = TONE[t.tone];
   return (
     <div className={clsx("flex gap-2.5 rounded-lg p-3", side === "b" ? "bg-indigo-50/60 dark:bg-indigo-500/10" : "bg-zinc-50 dark:bg-zinc-800/40")}>
@@ -273,14 +286,14 @@ export function PlaygroundDemo() {
             );
           })}
         </div>
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setScenario(undefined); run(); }}>
-          <input className="input" value={q} onChange={(e) => { setQ(e.target.value); setScenario(undefined); }} placeholder="Ask anything about BetterCallAI" />
+        <form className="flex flex-wrap gap-2 sm:flex-nowrap" onSubmit={(e) => { e.preventDefault(); setScenario(undefined); run(); }}>
+          <input className="input basis-full sm:basis-auto" value={q} onChange={(e) => { setQ(e.target.value); setScenario(undefined); }} placeholder="Ask anything about BetterCallAI" />
           <button className="btn-primary shrink-0" disabled={loading || !q.trim()}><Play className="h-4 w-4" />Run A and B</button>
           {(res.a || res.b) && <button type="button" className="btn-ghost shrink-0 border border-zinc-200 dark:border-zinc-700" disabled={loading} onClick={() => run()} title="Run the same question again: B's repeat is served from cache"><RefreshCw className="h-4 w-4" />Run again</button>}
         </form>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
           <span>Asking as</span>
-          <select className="input !w-auto !py-1 text-xs" value={persona} onChange={(e) => { setPersona(e.target.value); }}>
+          <select className="input !w-auto max-w-full !py-1 text-xs" value={persona} onChange={(e) => { setPersona(e.target.value); }}>
             {personas.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.title}</option>)}
           </select>
           <span>Permissions follow the persona (simulated).</span>
@@ -289,9 +302,10 @@ export function PlaygroundDemo() {
       </div>
 
       {/* A vs B, row-aligned */}
-      <div className="card overflow-x-auto p-5">
-        <div className="grid min-w-[880px] grid-cols-[132px_1fr_1fr] gap-x-4 gap-y-3">
-          <div />
+      <div className="card p-4 sm:p-5">
+        {/* Desktop: three aligned columns. Phones: one column, each row reads label, A, B. */}
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-[132px_1fr_1fr]">
+          <div className="hidden md:block" />
           <div>
             <div className="flex items-center gap-2">
               <span className="grid h-7 w-7 place-items-center rounded-md bg-zinc-700 text-sm font-semibold text-white dark:bg-zinc-600">A</span>
@@ -314,25 +328,25 @@ export function PlaygroundDemo() {
             <p className="mt-1.5 text-xs text-zinc-500">Same model and knowledge base, plus permission-aware retrieval, ranking signals, guardrails, an answer cache and an audit trail.</p>
           </div>
 
-          <div className="pt-2 text-xs font-medium text-zinc-500">Answer</div>
-          <Answer r={res.a} loading={loading} error={res.ea} />
-          <Answer r={res.b} loading={loading} error={res.eb} />
+          <div className="border-t border-zinc-200 pt-3 text-xs font-medium text-zinc-500 md:border-0 md:pt-2 dark:border-zinc-800">Answer</div>
+          <Side side="a"><Answer r={res.a} loading={loading} error={res.ea} /></Side>
+          <Side side="b"><Answer r={res.b} loading={loading} error={res.eb} /></Side>
 
           {ROWS.map((row) => {
             const P = PILLAR[row];
             return [
-              <div key={`${row}-l`} className="flex items-start gap-1.5 pt-3" title={P.tip}>
+              <div key={`${row}-l`} className={clsx("items-start gap-1.5 border-t border-zinc-200 pt-3 md:border-0 dark:border-zinc-800", ta || tb ? "flex" : "hidden md:flex")} title={P.tip}>
                 <span className={clsx("grid h-6 w-6 shrink-0 place-items-center rounded-md", P.cls)}><P.icon className="h-3.5 w-3.5" /></span>
                 <span className="pt-0.5 text-sm font-medium">{row}</span>
               </div>,
-              <Tile key={`${row}-a`} t={ta?.[row]} side="a" />,
-              <Tile key={`${row}-b`} t={tb?.[row]} side="b" />,
+              ta?.[row] ? <Side key={`${row}-a`} side="a"><Tile t={ta[row]} side="a" /></Side> : <Tile key={`${row}-a`} side="a" />,
+              tb?.[row] ? <Side key={`${row}-b`} side="b"><Tile t={tb[row]} side="b" /></Side> : <Tile key={`${row}-b`} side="b" />,
             ];
           })}
 
-          <div />
-          <Details r={res.a} enterprise={false} persona={current} />
-          <Details r={res.b} enterprise persona={current} />
+          <div className="hidden md:block" />
+          {res.a ? <Side side="a"><Details r={res.a} enterprise={false} persona={current} /></Side> : <div />}
+          {res.b ? <Side side="b"><Details r={res.b} enterprise persona={current} /></Side> : <div />}
         </div>
       </div>
     </div>

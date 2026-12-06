@@ -149,7 +149,7 @@ export default function EnterpriseSearch() {
   const anyFilter = Object.values(filters).some(Boolean);
 
   return (
-    <div className="mx-auto max-w-6xl px-8 py-8">
+    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-8 sm:py-8">
       <PageHeader title="Enterprise Search" subtitle="Search company knowledge directly — no AI-generated answer, just ranked passages you can verify." />
       <form onSubmit={(e) => { e.preventDefault(); set({ q: input.trim() }); }} className="flex gap-2">
         <div className="flex flex-1 items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 focus-within:border-indigo-300 focus-within:ring-4 focus-within:ring-indigo-500/10 dark:border-zinc-700 dark:bg-zinc-900">

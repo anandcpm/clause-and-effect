@@ -9,6 +9,19 @@
 }
 
 html, body, #root { height: 100%; }
+/* Phones: use the visible height (the browser's address bar shrinks the viewport), and stop
+   iOS from inflating text when the phone is rotated. */
+#root { height: 100dvh; }
+html { -webkit-text-size-adjust: 100%; }
+/* iOS Safari zooms the page when a focused field's text is under 16px. */
+/* Let grid and flex children shrink below their content's width (long titles truncate
+   instead of pushing the page wider than a phone). In the base layer, so utilities win. */
+@layer base {
+  .grid > * { min-width: 0; }
+}
+@media (max-width: 639px) {
+  input, select, textarea { font-size: 16px !important; }
+}
 body {
   @apply bg-white text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
 }

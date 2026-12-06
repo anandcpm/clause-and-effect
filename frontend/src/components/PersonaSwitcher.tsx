@@ -8,22 +8,22 @@ export function PersonaSwitcher() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const h = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
+    const h = (e: PointerEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("pointerdown", h);
+    return () => document.removeEventListener("pointerdown", h);
   }, []);
   return (
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen(!open)} className="flex items-center gap-2 rounded-lg border border-zinc-200 py-1 pl-1 pr-2 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
         <span className="grid h-7 w-7 place-items-center rounded-md bg-gradient-to-br from-indigo-500 to-purple-500 text-[11px] font-semibold text-white">{current?.avatar ?? "…"}</span>
-        <span className="text-left leading-tight">
+        <span className="hidden text-left leading-tight sm:block">
           <span className="block text-xs font-medium">{current?.name}</span>
           <span className="block text-[11px] text-zinc-500">{current?.title}</span>
         </span>
-        <ChevronDown className="h-4 w-4 text-zinc-400" />
+        <ChevronDown className="hidden h-4 w-4 text-zinc-400 sm:block" />
       </button>
       {open && (
-        <div className="card absolute right-0 z-40 mt-2 w-80 p-2">
+        <div className="card absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-1.5rem)] p-2">
           <div className="flex items-center gap-1.5 px-2 pb-2 pt-1 text-[11px] font-medium uppercase tracking-wide text-zinc-500">
             <ShieldCheck className="h-3.5 w-3.5" />Demo persona · simulated access control
           </div>

@@ -64,7 +64,7 @@ function Breakdown({ title, rows, labels = {} }: { title: string; rows: MetricGr
     <div className="card p-5">
       <h3 className="mb-3 text-sm font-semibold">{title}</h3>
       {!rows.length ? <p className="text-xs text-zinc-400">No requests yet.</p> : (
-        <table className="w-full text-xs">
+        <div className="overflow-x-auto"><table className="w-full text-xs">
           <thead><tr className="text-left text-[10px] uppercase tracking-wide text-zinc-400"><th className="pb-1.5 font-medium">Name</th><th className="pb-1.5 font-medium">Requests</th><th className="pb-1.5 text-right font-medium">Cost</th><th className="pb-1.5 text-right font-medium">p50</th></tr></thead>
           <tbody>
             {rows.map((r) => (
@@ -81,7 +81,7 @@ function Breakdown({ title, rows, labels = {} }: { title: string; rows: MetricGr
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
     </div>
   );
@@ -151,7 +151,7 @@ export default function Observability() {
   const t = d?.totals;
   const split = t && (t.avg_retrieval_ms ?? 0) + (t.avg_llm_ms ?? 0);
   return (
-    <div className="mx-auto max-w-7xl px-8 py-8">
+    <div className="mx-auto max-w-7xl px-4 py-5 sm:px-8 sm:py-8">
       <PageHeader title="Observability" subtitle="Every Assistant, Playground and Eval request logs tokens, cost, latency and retrieval stats, plus a governance audit record. No questions, answers or document text are stored."
         right={
           <div className="flex rounded-lg border border-zinc-200 p-0.5 dark:border-zinc-700">

@@ -72,11 +72,11 @@ export default function KnowledgeHub() {
   const totalChunks = all.reduce((n, d) => n + (d.chunk_count || 0), 0);
 
   return (
-    <div className="mx-auto max-w-7xl px-8 py-8">
+    <div className="mx-auto max-w-7xl px-4 py-5 sm:px-8 sm:py-8">
       <PageHeader title="Knowledge Hub" subtitle={editable ? "Browse, upload, index and delete the documents Clause & Effect answers from." : "Browse the documents Clause & Effect answers from."}
         right={editable ? <button className="btn-primary" onClick={() => setUploading(true)}><Upload className="h-4 w-4" />Upload document</button>
           : <span className="chip" title="Uploads, deletes and re-indexing are turned off so every visitor sees the same documents.">Read-only shared demo</span>} />
-      <div className="mb-4 grid gap-3 sm:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[["Documents visible", all.length], ["Chunks indexed", totalChunks], ["Departments", uniq("department").length], ["Hidden by access control", docs.data?.hidden_count ?? 0]].map(([l, v]) => (
           <div key={l} className="card p-4"><div className="text-xs text-zinc-500">{l === "Chunks indexed" ? <Tip text="Documents are split into overlapping passages ('chunks'). Each chunk is embedded as a vector so the assistant can retrieve just the relevant part.">{l}</Tip> : l}</div><div className="mt-1 text-2xl font-semibold tabular-nums">{v}</div></div>
         ))}
@@ -88,8 +88,8 @@ export default function KnowledgeHub() {
         {!!docs.data?.hidden_count && <span className="chip self-center"><EyeOff className="h-3 w-3" />{docs.data.hidden_count} documents hidden for your role</span>}
       </div>
       {docs.error && <Empty>Could not load documents: {docs.error}. Is the backend running on port 8000?</Empty>}
-      <div className="card overflow-hidden">
-        <table className="w-full text-sm">
+      <div className="card overflow-x-auto">
+        <table className="w-full min-w-[720px] text-sm">
           <thead className="bg-zinc-50 text-left text-xs text-zinc-500 dark:bg-zinc-900">
             <tr>{["Document", "Department", "Access", "Source", "Status", "Chunks", "Indexed", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr>
           </thead>

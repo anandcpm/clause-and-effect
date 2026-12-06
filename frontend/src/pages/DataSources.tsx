@@ -8,7 +8,7 @@ export default function DataSources() {
   const { persona } = usePersona();
   const src = useAsync(api.sources, [persona]);
   return (
-    <div className="mx-auto max-w-5xl px-8 py-8">
+    <div className="mx-auto max-w-5xl px-4 py-5 sm:px-8 sm:py-8">
       <PageHeader title="Data Sources" subtitle="Where Clause & Effect's knowledge comes from. Seed sources are static synthetic exports; live connectors are planned." />
       <h2 className="mb-3 text-sm font-semibold">Connected</h2>
       <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

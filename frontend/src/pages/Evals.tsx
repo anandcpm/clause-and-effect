@@ -115,8 +115,8 @@ function RunDetail({ id }: { id: string }) {
         <Rate label="Pass rate" value={s.pass_rate} tip="Questions where every applicable check passed." />
         {CHECKS.map((c) => <Rate key={c.key} label={c.label} value={s[`${c.key}_rate` as keyof typeof s] as number | null} tip={c.tip} />)}
       </div>
-      <div className="card overflow-hidden">
-        <table className="w-full text-xs">
+      <div className="card overflow-x-auto">
+        <table className="w-full min-w-[640px] text-xs">
           <thead><tr className="text-[10px] uppercase tracking-wide text-zinc-400">
             <th className="w-8" /><th className="py-2 pr-3 text-left font-medium">Question</th>
             {CHECKS.map((c) => <th key={c.key} className="px-2 py-2 font-medium">{c.label}</th>)}
@@ -152,7 +152,7 @@ export default function Evals() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-8 py-8">
+    <div className="mx-auto max-w-7xl px-4 py-5 sm:px-8 sm:py-8">
       <PageHeader title="Evaluations" subtitle="Replay a fixed question set through the pipeline and score retrieval, citations, answers, refusals and permission safety. Change a setting, re-run, compare." />
       <div className="mb-6 grid gap-5 lg:grid-cols-3">
         <div className="card p-5 lg:col-span-2">
