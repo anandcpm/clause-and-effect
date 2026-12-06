@@ -91,10 +91,27 @@ QA is bound to `127.0.0.1`, so only this Mac can reach it.
 
 ### Release flow
 
-1. Build on a branch with `make dev`.
-2. `make qa-up` and check the change in the PROD image with PROD's protections on (sign-in,
-   rate limits, budget, read-only Knowledge Hub). `make test` must pass too.
+1. Build on a branch with `make dev`; `make test` must pass.
+2. `make qa-up`, then `make smoke` and a quick look at the change in the browser. QA runs the
+   PROD image with PROD's protections on (sign-in, rate limits, budget, read-only Knowledge Hub).
 3. Open a PR; merging to `main` deploys PROD on Render automatically.
+4. When Render shows the deploy as live: `make smoke URL=https://<your-app>.onrender.com`.
+   If it fails, roll back in Render → **Events** (pick the previous deploy → **Rollback**).
+
+### Smoke test
+
+`make smoke` checks a running QA or PROD through its public API, about 15 checks in a few
+seconds: health, sign-in (wrong password refused, right one accepted), documents indexed,
+budget not used up, read-only Knowledge Hub, prompt injection blocked, confidential documents
+withheld from the Sales Rep, the current discount policy winning over the superseded one, and
+a streamed Assistant answer. It exits non-zero on any failure.
+
+- The password is read from `.env.qa` for QA. For PROD it asks (input hidden), or set
+  `SMOKE_PASSWORD` in your shell. It is never printed.
+- It makes four model calls (well under one cent) and counts against your IP's rate
+  limit. `make smoke ARGS=--no-llm` skips the model checks.
+- It deletes the Assistant conversation it creates; the audit trail and metrics keep a record
+  of the run, as they do for any visitor.
 
 ### QA commands
 
@@ -105,6 +122,7 @@ QA is bound to `127.0.0.1`, so only this Mac can reach it.
 | `make qa-logs` | Follow QA logs |
 | `make qa-down` | Stop QA, keep its data |
 | `make qa-reset` | Stop QA and delete its data; the next `qa-up` re-seeds |
+| `make smoke` | Smoke-test QA (add `URL=https://…` for PROD) |
 
 QA needs Docker Desktop (docker.com, free for personal use and small businesses) or another
 Docker engine such as OrbStack or Colima.

@@ -62,6 +62,7 @@ Open **http://localhost:5173**. API docs: http://localhost:8000/docs.
 | `make backend` / `make frontend` | Run one side only |
 | `make test` | Backend tests (offline) + frontend type-check |
 | `make qa-env` / `make qa-up` | Run the PROD image locally as QA at http://localhost:8080 (Docker) |
+| `make smoke` | Smoke-test QA, or PROD with `URL=https://…` |
 
 ## Hosting it for others
 

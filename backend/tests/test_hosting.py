@@ -63,6 +63,13 @@ def test_login_attempts_are_limited(client, settings_override):
     assert codes[-1] == 429 and set(codes[:-1]) == {401}
 
 
+def test_successful_sign_ins_do_not_count_toward_the_lockout(client, settings_override):
+    settings_override(access_password="pw")
+    for _ in range(access.LOGIN_ATTEMPTS + 2):
+        assert client.post("/api/auth/login", json={"password": "pw"}).status_code == 200
+    assert client.post("/api/auth/login", json={"password": "x"}).status_code == 401
+
+
 def test_conversations_are_private_per_visitor(container):
     rep = get_persona("executive")
     list(container.chat.stream("How many PTO days do employees get?", rep, owner="alice"))

@@ -1,5 +1,5 @@
 # Clause & Effect — common commands. Run `make help`.
-.PHONY: help install env seed reset backend frontend dev test build qa-env qa-up qa-down qa-logs qa-reset docker-up docker-down
+.PHONY: help install env seed reset backend frontend dev test build qa-env qa-up qa-down qa-logs qa-reset smoke docker-up docker-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n",$$1,$$2}'
@@ -49,6 +49,9 @@ qa-logs: ## Follow local QA logs
 
 qa-reset: ## Stop local QA and delete its data (re-seeds on next qa-up)
 	docker compose down -v
+
+smoke: ## Smoke-test QA, or PROD with URL=https://… (signs in; 4 model calls)
+	python3 scripts/smoke.py $(or $(URL),http://localhost:8080) $(ARGS)
 
 docker-up: qa-up
 docker-down: qa-down

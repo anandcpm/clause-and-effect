@@ -26,6 +26,7 @@ def login(body: LoginRequest, request: Request, response: Response,
     if not access.login_allowed(request):
         raise HTTPException(429, "Too many sign-in attempts. Try again in 15 minutes.")
     if not access.password_ok(s, body.password):
+        access.record_failed_login(request)
         raise HTTPException(401, "That password is not right.")
     response.set_cookie(access.COOKIE, access.make_token(s), max_age=s.session_days * 86400,
                         httponly=True, samesite="lax", path="/",
