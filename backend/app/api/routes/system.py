@@ -64,6 +64,9 @@ def health(c: Container = Depends(get_container)):
         "similarity_threshold": c.settings.similarity_threshold
         if c.settings.similarity_threshold is not None else c.embeddings.default_threshold,
         "chunk_size": c.settings.chunk_size, "chunk_overlap": c.settings.chunk_overlap,
+        "document_changes": c.settings.allow_document_changes,
+        "environment": c.settings.environment,
+        "budget_exhausted": getattr(c.llm, "primary", None) is not None and c.llm.name == "mock",
     }
 
 

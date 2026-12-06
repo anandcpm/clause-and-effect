@@ -61,7 +61,14 @@ Open **http://localhost:5173**. API docs: http://localhost:8000/docs.
 | `make dev` | Run backend + frontend |
 | `make backend` / `make frontend` | Run one side only |
 | `make test` | Backend tests (offline) + frontend type-check |
-| `make docker-up` | Run in Docker at http://localhost:8080 |
+| `make qa-env` / `make qa-up` | Run the PROD image locally as QA at http://localhost:8080 (Docker) |
+
+## Hosting it for others
+
+`render.yaml` deploys the app to Render as one container with a persistent disk, behind a
+shared password, with per-visitor rate limits and a daily OpenAI spend cap. `make qa-up` runs
+the same image locally as a QA environment at http://localhost:8080. Step-by-step
+instructions: [DEPLOY.md](DEPLOY.md).
 
 ## Project layout
 

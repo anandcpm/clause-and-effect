@@ -38,6 +38,7 @@ export interface Health {
   status: string; llm_provider: string; llm_model: string; embedding_provider: string;
   embedding_model: string; offline_mode: boolean; documents: number; chunks: number;
   top_k: number; similarity_threshold: number; chunk_size: number; chunk_overlap: number;
+  document_changes: boolean; budget_exhausted: boolean; environment: string;
 }
 
 export type SearchMode = "keyword" | "semantic" | "hybrid";

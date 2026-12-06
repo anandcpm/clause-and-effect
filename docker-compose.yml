@@ -1,15 +1,21 @@
-# Local container run. Same images can go to Cloud Run / ECS / Azure Container Apps.
+# Local QA environment: the exact image Render builds for PROD, at http://localhost:8080.
+# Settings come from .env.qa (`make qa-env`); data lives in its own Docker volume, separate
+# from local dev (data/runtime) and from PROD (the Render disk).
+name: clause-and-effect-qa
 services:
-  backend:
-    build: { context: ., dockerfile: backend/Dockerfile }
-    env_file: [.env]
+  app:
+    build: .
+    image: clause-and-effect:qa
+    env_file: [.env.qa]
     environment:
-      DATA_DIR: /data
-      CORS_ORIGINS: http://localhost:8080
-    volumes: [clause-effect-data:/data]
-  frontend:
-    build: { context: frontend }
-    ports: ["8080:80"]
-    depends_on: [backend]
+      PORT: "8000"
+    ports: ["127.0.0.1:8080:8000"]   # only reachable from this Mac
+    volumes: [qa-data:/data]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/healthz')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
 volumes:
-  clause-effect-data:
+  qa-data:

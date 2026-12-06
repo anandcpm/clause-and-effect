@@ -1,6 +1,11 @@
-**/.venv
-**/node_modules
-**/__pycache__
-data/runtime
 .env
+.env.*
+!.env.example
+!.env.qa.example
 .git
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+frontend/dist
+data/runtime

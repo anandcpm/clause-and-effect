@@ -61,11 +61,16 @@ export function Layout({ children }: { children: ReactNode }) {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center justify-end gap-3 border-b border-zinc-200 px-6 dark:border-zinc-800">
+          {health && !["local", "prod"].includes(health.environment) && (
+            <span className="chip !border-fuchsia-300 font-semibold uppercase !text-fuchsia-700 dark:!text-fuchsia-300"
+              title="A test environment: its data and settings are separate from production.">{health.environment}</span>
+          )}
           {health && (
-            <span title={`LLM: ${health.llm_provider}/${health.llm_model} · Embeddings: ${health.embedding_provider}/${health.embedding_model}`}
+            <span title={health.budget_exhausted ? "Today's AI budget for this shared demo is used up, so answers come from the offline extractive model until midnight UTC."
+              : `LLM: ${health.llm_provider}/${health.llm_model} · Embeddings: ${health.embedding_provider}/${health.embedding_model}`}
               className={clsx("chip", health.offline_mode ? "!border-amber-300 !text-amber-700 dark:!text-amber-300" : "!border-emerald-300 !text-emerald-700 dark:!text-emerald-300")}>
               <span className={clsx("h-1.5 w-1.5 rounded-full", health.offline_mode ? "bg-amber-500" : "bg-emerald-500")} />
-              {health.offline_mode ? "Offline demo mode" : `${health.llm_model}`}
+              {health.budget_exhausted ? "Daily AI budget reached · offline mode" : health.offline_mode ? "Offline demo mode" : `${health.llm_model}`}
             </span>
           )}
           <PersonaSwitcher />

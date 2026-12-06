@@ -15,6 +15,12 @@ def _visible(c: Container, persona: Persona) -> list[dict]:
     return [d for d in c.repo.list_documents() if can_access(persona, d)]
 
 
+def _writable(c: Container) -> None:
+    if not c.settings.allow_document_changes:
+        raise HTTPException(403, "This shared demo is read-only: documents cannot be uploaded, "
+                                 "deleted or re-indexed here.")
+
+
 def _get_or_404(c: Container, persona: Persona, doc_id: str) -> dict:
     doc = c.repo.get_document(doc_id)
     if not doc:
@@ -72,6 +78,7 @@ async def upload_document(
     persona: Persona = Depends(current_persona),
     c: Container = Depends(get_container),
 ):
+    _writable(c)
     name = Path(file.filename or "upload.txt").name
     data = await file.read()
     if len(data) > c.settings.max_upload_mb * 1024 * 1024:
@@ -93,6 +100,7 @@ async def upload_document(
 @router.post("/{doc_id}/reindex", status_code=202)
 def reindex(doc_id: str, background: BackgroundTasks,
             persona: Persona = Depends(current_persona), c: Container = Depends(get_container)):
+    _writable(c)
     _get_or_404(c, persona, doc_id)
     c.repo.update_document(doc_id, status="pending")
     background.add_task(c.pipeline.index, doc_id)
@@ -102,6 +110,7 @@ def reindex(doc_id: str, background: BackgroundTasks,
 @router.delete("/{doc_id}", status_code=204)
 def delete(doc_id: str, persona: Persona = Depends(current_persona),
            c: Container = Depends(get_container)):
+    _writable(c)
     _get_or_404(c, persona, doc_id)
     c.pipeline.delete(doc_id)
     for f in c.settings.uploads_dir.glob(f"{doc_id}_*"):

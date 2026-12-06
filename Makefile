@@ -1,5 +1,5 @@
 # Clause & Effect — common commands. Run `make help`.
-.PHONY: help install env seed reset backend frontend dev test build docker-up docker-down
+.PHONY: help install env seed reset backend frontend dev test build qa-env qa-up qa-down qa-logs qa-reset docker-up docker-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n",$$1,$$2}'
@@ -33,8 +33,22 @@ test: ## Run backend tests (offline) and frontend type-check
 build: ## Production build of the frontend
 	cd frontend && npm run build
 
-docker-up: ## Build and start with Docker Compose (http://localhost:8080)
-	docker compose up --build
+qa-env: ## Create .env.qa from .env.qa.example (if missing)
+	@test -f .env.qa && echo ".env.qa already exists" || (cp .env.qa.example .env.qa && chmod 600 .env.qa && echo "Created .env.qa — set ACCESS_PASSWORD (and a QA OPENAI_API_KEY for real answers)")
 
-docker-down:
+qa-up: ## Build the PROD image and run it as local QA (http://localhost:8080)
+	@test -f .env.qa || (echo "No .env.qa — run 'make qa-env' first" && exit 1)
+	docker compose up --build -d
+	@echo "QA starting at http://localhost:8080  (logs: make qa-logs)"
+
+qa-down: ## Stop local QA (keeps its data)
 	docker compose down
+
+qa-logs: ## Follow local QA logs
+	docker compose logs -f app
+
+qa-reset: ## Stop local QA and delete its data (re-seeds on next qa-up)
+	docker compose down -v
+
+docker-up: qa-up
+docker-down: qa-down

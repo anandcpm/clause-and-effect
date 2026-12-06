@@ -142,6 +142,7 @@ class Database:
         added = {
             "ai_requests": (("kind", "TEXT DEFAULT 'chat'"), ("retrieval_mode", "TEXT")),
             "documents": (("lifecycle", "TEXT DEFAULT 'current'"), ("superseded_by", "TEXT")),
+            "conversations": (("owner", "TEXT NOT NULL DEFAULT ''"),),
         }
         for table, columns in added.items():
             cols = {r[1] for r in c.execute(f"PRAGMA table_info({table})")}

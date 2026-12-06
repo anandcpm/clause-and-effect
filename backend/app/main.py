@@ -4,11 +4,13 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
-from app.api.routes import chat, documents, evals, playground, search, system
-from app.core.config import get_settings
+from app.api.routes import auth, chat, documents, evals, playground, search, system
+from app.core import access
+from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.deps import get_container
 
@@ -43,10 +45,45 @@ def create_app() -> FastAPI:
         CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=False,
         allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type", "X-Persona"],
     )
-    for r in (system.router, documents.router, chat.router, search.router, playground.router,
-              evals.router):
+
+    @app.middleware("http")
+    async def access_gate(request: Request, call_next):
+        """Shared-password gate and LLM rate limits (both off unless configured)."""
+        if request.url.path.startswith("/api/"):
+            s = request.app.dependency_overrides.get(get_settings, get_settings)()
+            if (blocked := access.gate(s, request)) is not None:
+                return blocked
+        return await call_next(request)
+
+    @app.get("/api/healthz", include_in_schema=False)
+    def healthz():  # liveness probe for the host; reveals nothing
+        return {"status": "ok"}
+
+    for r in (auth.router, system.router, documents.router, chat.router, search.router,
+              playground.router, evals.router):
         app.include_router(r, prefix="/api")
+    _serve_frontend(app, settings)
     return app
+
+
+def _serve_frontend(app: FastAPI, settings: Settings) -> None:
+    """In the single-container deployment FastAPI also serves the built React app, so the UI
+    and the API share one origin (no CORS, and the access cookie just works)."""
+    dist = settings.frontend_dist
+    if not (dist / "index.html").is_file():
+        return  # local dev: Vite serves the UI and proxies /api
+    root = dist.resolve()
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/"):
+            raise HTTPException(404, "Not found")
+        f = (root / path).resolve()
+        if path and f.is_file() and f.is_relative_to(root):
+            cache = "public, max-age=31536000, immutable" if path.startswith("assets/") \
+                else "no-cache"
+            return FileResponse(f, headers={"Cache-Control": cache})
+        return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 app = create_app()

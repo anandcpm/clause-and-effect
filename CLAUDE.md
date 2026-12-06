@@ -50,7 +50,13 @@ FastAPI (Python 3.12, uv) · ChromaDB (local persistent) · SQLite (plain `sqlit
     `.cache`; evals always disable the cache); the Assistant runs
     with `ENTERPRISE_RANKING` and `GUARDRAILS_ENABLED` (default on). Permissions are never a
     toggle. `ai_audit` is metadata-only, like `ai_requests`.
-14. Synthetic data is Markdown with YAML front matter in `data/seed/documents`; metadata in the
+14. **Hosting** (`Dockerfile`, `render.yaml`, `DEPLOY.md`): one container; FastAPI serves the
+    React build when `FRONTEND_DIST` has an index.html. `core/access.py` = shared-password gate
+    (`ACCESS_PASSWORD`, signed cookie with a visitor id that scopes conversations via
+    `conversations.owner`), per-IP rate limits on LLM routes; `providers/llm/budget.py` =
+    `DAILY_BUDGET_USD` cap with mock fallback; `ALLOW_DOCUMENT_CHANGES=false` = read-only
+    Knowledge Hub. All off by default. Single instance only (in-memory limiter and cache).
+15. Synthetic data is Markdown with YAML front matter in `data/seed/documents`; metadata in the
     front matter (department, doc_type, sensitivity, source, customers, products, lifecycle,
     superseded_by) flows into
     SQLite and Chroma metadata.
@@ -69,4 +75,5 @@ FastAPI (Python 3.12, uv) · ChromaDB (local persistent) · SQLite (plain `sqlit
 ## Phase status
 Phases 1–3 complete (assistant, ingestion, Knowledge Hub, personas, Enterprise Search, AI
 Playground, Observability, Evaluations) plus the enterprise context layer (ranking signals,
-guardrails, governance/audit). Next: Phase 4 — connectors, MCP, GraphRAG, agents.
+guardrails, governance/audit). Phase 4 started with cloud hosting on Render (DEPLOY.md).
+Next: connectors, MCP, GraphRAG, agents.
