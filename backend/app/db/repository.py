@@ -123,22 +123,22 @@ class Repository:
             return [dict(r) for r in c.execute(sql, [match, *params, limit]).fetchall()]
 
     # ---- conversations --------------------------------------------------
-    def create_conversation(self, persona: str, title: str) -> dict:
+    def create_conversation(self, persona: str, title: str, owner: str = "") -> dict:
         conv = {"id": new_id("c_"), "persona": persona, "title": title[:80],
-                "created_at": now_iso(), "updated_at": now_iso()}
+                "created_at": now_iso(), "updated_at": now_iso(), "owner": owner}
         with self.db.connect() as c:
-            c.execute("INSERT INTO conversations VALUES (:id,:persona,:title,:created_at,"
-                      ":updated_at)", conv)
+            c.execute("INSERT INTO conversations (id,persona,title,created_at,updated_at,owner) "
+                      "VALUES (:id,:persona,:title,:created_at,:updated_at,:owner)", conv)
         return conv
 
     def get_conversation(self, conv_id: str) -> dict | None:
         with self.db.connect() as c:
             return _row(c.execute("SELECT * FROM conversations WHERE id=?", (conv_id,)).fetchone())
 
-    def list_conversations(self, persona: str) -> list[dict]:
+    def list_conversations(self, persona: str, owner: str = "") -> list[dict]:
         with self.db.connect() as c:
-            rows = c.execute("SELECT * FROM conversations WHERE persona=? ORDER BY updated_at "
-                             "DESC LIMIT 50", (persona,)).fetchall()
+            rows = c.execute("SELECT * FROM conversations WHERE persona=? AND owner=? ORDER BY "
+                             "updated_at DESC LIMIT 50", (persona, owner)).fetchall()
         return [_row(r) for r in rows]
 
     def delete_conversation(self, conv_id: str) -> None:
@@ -190,6 +190,14 @@ class Repository:
             rows = c.execute("SELECT * FROM ai_requests WHERE created_at >= ? ORDER BY created_at",
                              (since_iso,)).fetchall()
         return [dict(r) for r in rows]
+
+    def cost_today(self) -> float:
+        """Logged model spend since midnight UTC (the daily budget's meter)."""
+        midnight = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        with self.db.connect() as c:
+            r = c.execute("SELECT SUM(cost_usd) FROM ai_requests WHERE created_at >= ?",
+                          (midnight.isoformat(timespec="seconds"),)).fetchone()
+        return r[0] or 0.0
 
     def feedback_since(self, since_iso: str) -> dict:
         with self.db.connect() as c:

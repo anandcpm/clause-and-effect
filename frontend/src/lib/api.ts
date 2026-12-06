@@ -10,6 +10,7 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     let detail = res.statusText;
     try { detail = (await res.json()).detail ?? detail; } catch { /* not json */ }
+    if (res.status === 401 && !path.startsWith("/auth/")) window.location.reload(); // signed out: show the sign-in screen
     throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
   }
   return res.status === 204 ? (undefined as T) : res.json();
@@ -19,6 +20,8 @@ const post = <T>(path: string, body: unknown) =>
   req<T>(path, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
 
 export const api = {
+  authStatus: () => req<{ required: boolean; authenticated: boolean }>("/auth/status"),
+  login: (password: string) => post<{ authenticated: boolean }>("/auth/login", { password }),
   health: () => req<Health>("/health"),
   personas: () => req<Persona[]>("/personas"),
   meta: () => req<{ departments: string[]; sensitivities: string[]; doc_types: string[] }>("/meta"),
@@ -65,7 +68,12 @@ export async function* streamChat(question: string, conversationId?: string | nu
     headers: headers({ "Content-Type": "application/json" }),
     body: JSON.stringify({ question, conversation_id: conversationId ?? null }),
   });
-  if (!res.ok || !res.body) throw new Error(`Chat request failed (${res.status})`);
+  if (!res.ok || !res.body) {
+    let detail = `Chat request failed (${res.status})`;
+    try { detail = (await res.json()).detail ?? detail; } catch { /* not json */ }
+    if (res.status === 401) window.location.reload();
+    throw new Error(detail);
+  }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buf = "";

@@ -58,9 +58,13 @@ Shows what an enterprise Work AI platform adds on top of "a vector search + an L
 - ⬜ Learned ranking signals (click-through, citations in helpful answers), trained PII/jailbreak
   classifiers, retention policies and audit export
 
-## ⬜ Phase 4 — Enterprise extensibility
+## 🟡 Phase 4 — Enterprise extensibility
+- ✅ Cloud hosting for sharing externally: one Docker image (FastAPI serves the React build),
+  Render Blueprint with a persistent disk, shared-password sign-in, per-IP rate limits, a daily
+  OpenAI spend cap with offline fallback, private conversations per visitor and a read-only
+  Knowledge Hub ([DEPLOY.md](DEPLOY.md))
 - Live connectors via `connectors/base.py` (Drive, Slack, Jira, Confluence, GitHub, Salesforce, Gong)
 - MCP client (tools at answer time) and MCP server (expose permission-aware search)
 - Agent orchestration, tool calling, multi-agent workflows, scheduled jobs
 - GraphRAG over `entities.json`
-- PostgreSQL + pgvector, object storage, SSO (OIDC), cloud deployment
+- PostgreSQL + pgvector, object storage, SSO (OIDC), more than one instance

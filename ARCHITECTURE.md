@@ -218,9 +218,17 @@ different security models, latencies and failure modes.
 
 All under `DATA_DIR` (default `data/runtime`, `/data` in Docker).
 
-## Future cloud deployment (not provisioned)
+## Cloud deployment
 
-The two containers map directly onto managed services:
+**Today (Render, see [DEPLOY.md](DEPLOY.md)):** one container built from the root `Dockerfile`.
+FastAPI serves `/api` and the React build from the same origin; SQLite, Chroma and uploads
+live on a persistent disk at `/data`. `core/access.py` adds the shared-password gate (signed
+HttpOnly cookie carrying a random visitor id, which scopes conversations), per-IP rate limits
+on the routes that call the LLM, and `providers/llm/budget.py` wraps the model so that once the
+day's logged cost reaches `DAILY_BUDGET_USD` answers come from the offline mock. All of it is
+off unless configured, so local development is unchanged. One instance only.
+
+**Scaling out later.** The container maps onto managed services:
 
 | | AWS | Google Cloud | Azure |
 |---|---|---|---|
@@ -233,6 +241,7 @@ The two containers map directly onto managed services:
 | SSO | Cognito / Okta | Identity Platform / Okta | Entra ID |
 
 Steps: (1) implement `PgVectorStore` and a Postgres repository, (2) object-storage upload
-adapter, (3) OIDC in `current_persona()`, (4) push images to a registry, (5) deploy with
-secrets injected as env vars, (6) set `CORS_ORIGINS` to the real domain. Single-instance
+adapter, (3) OIDC in `current_persona()` replacing the shared password, (4) move the rate limiter
+and answer cache to Redis, (5) push the image to a registry and deploy with secrets injected
+as env vars. Single-instance
 Chroma/SQLite must not be scaled horizontally — move to managed databases first.

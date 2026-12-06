@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from app.api.schemas import ChatRequest, FeedbackRequest
-from app.deps import Container, current_persona, get_container
+from app.deps import Container, current_persona, current_visitor, get_container
 from app.permissions.personas import Persona
 
 router = APIRouter(tags=["chat"])
@@ -12,10 +12,10 @@ router = APIRouter(tags=["chat"])
 
 @router.post("/chat/stream")
 def chat_stream(req: ChatRequest, persona: Persona = Depends(current_persona),
-                c: Container = Depends(get_container)):
+                visitor: str = Depends(current_visitor), c: Container = Depends(get_container)):
     def sse():
         try:
-            for ev in c.chat.stream(req.question.strip(), persona, req.conversation_id):
+            for ev in c.chat.stream(req.question.strip(), persona, req.conversation_id, visitor):
                 yield f"event: {ev.type}\ndata: {json.dumps(ev.data)}\n\n"
         except Exception as e:  # noqa: BLE001 - report to client instead of a broken stream
             import logging
@@ -29,28 +29,29 @@ def chat_stream(req: ChatRequest, persona: Persona = Depends(current_persona),
 
 @router.get("/conversations")
 def conversations(persona: Persona = Depends(current_persona),
-                  c: Container = Depends(get_container)):
-    return c.repo.list_conversations(persona.id)
+                  visitor: str = Depends(current_visitor), c: Container = Depends(get_container)):
+    return c.repo.list_conversations(persona.id, visitor)
 
 
-def _own(c: Container, persona: Persona, conv_id: str) -> dict:
+def _own(c: Container, persona: Persona, visitor: str, conv_id: str) -> dict:
     conv = c.repo.get_conversation(conv_id)
-    if not conv or conv["persona"] != persona.id:
+    if not conv or conv["persona"] != persona.id or conv.get("owner", "") != visitor:
         raise HTTPException(404, "Conversation not found")
     return conv
 
 
 @router.get("/conversations/{conv_id}")
 def conversation(conv_id: str, persona: Persona = Depends(current_persona),
-                 c: Container = Depends(get_container)):
-    conv = _own(c, persona, conv_id)
+                 visitor: str = Depends(current_visitor), c: Container = Depends(get_container)):
+    conv = _own(c, persona, visitor, conv_id)
     return {**conv, "messages": c.repo.list_messages(conv_id)}
 
 
 @router.delete("/conversations/{conv_id}", status_code=204)
 def delete_conversation(conv_id: str, persona: Persona = Depends(current_persona),
+                        visitor: str = Depends(current_visitor),
                         c: Container = Depends(get_container)):
-    _own(c, persona, conv_id)
+    _own(c, persona, visitor, conv_id)
     c.repo.delete_conversation(conv_id)
 
 

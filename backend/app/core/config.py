@@ -51,18 +51,38 @@ class Settings(BaseSettings):
     seed_dir: Path = Path("data/seed")
 
     # Server
+    environment: str = "local"  # local | qa | prod: shown as a badge in the UI header (not prod)
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     log_level: str = "INFO"
     log_sensitive_content: bool = False
     auto_seed: bool = True  # seed the demo dataset on startup if the database is empty
     max_upload_mb: int = 15
+    # Built React app to serve from FastAPI (the single-container / cloud deployment).
+    # Ignored when the folder has no index.html, e.g. in local dev where Vite serves the UI.
+    frontend_dist: Path = Path("frontend/dist")
+
+    # Sharing the app beyond your laptop (all off by default for local use) ----------
+    # Shared password that guards every /api route except login and the health probe.
+    access_password: str = ""
+    # Key that signs the access cookie. Blank = derived from ACCESS_PASSWORD.
+    session_secret: str = ""
+    session_days: int = 7
+    # Limits per client IP on the routes that call the LLM (0 = no limit).
+    rate_limit_per_minute: int = 0
+    rate_limit_per_day: int = 0
+    # Daily OpenAI spend cap in USD (UTC day, from logged request costs). Once reached, answers
+    # come from the offline mock model until midnight UTC. 0 = no cap.
+    daily_budget_usd: float = 0.0
+    # False = the Knowledge Hub is read-only (no upload, delete or re-index), so one visitor
+    # cannot change the shared demo corpus for everyone else.
+    allow_document_changes: bool = True
 
     @field_validator("similarity_threshold", mode="before")
     @classmethod
     def _blank_is_none(cls, v):
         return None if v in ("", None) else v
 
-    @field_validator("data_dir", "seed_dir", mode="after")
+    @field_validator("data_dir", "seed_dir", "frontend_dist", mode="after")
     @classmethod
     def _resolve(cls, v: Path) -> Path:
         return v if v.is_absolute() else (REPO_ROOT / v).resolve()

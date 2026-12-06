@@ -57,6 +57,8 @@ export default function KnowledgeHub() {
   const [type, setType] = useState("");
   const [q, setQ] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [editable, setEditable] = useState(true); // false on a shared, read-only demo
+  useEffect(() => { api.health().then((h) => setEditable(h.document_changes)).catch(() => {}); }, []);
 
   // Poll while anything is still being indexed.
   const inFlight = docs.data?.documents.some((d) => d.status === "pending" || d.status === "processing");
@@ -71,8 +73,9 @@ export default function KnowledgeHub() {
 
   return (
     <div className="mx-auto max-w-7xl px-8 py-8">
-      <PageHeader title="Knowledge Hub" subtitle="Browse, upload, index and delete the documents Clause & Effect answers from."
-        right={<button className="btn-primary" onClick={() => setUploading(true)}><Upload className="h-4 w-4" />Upload document</button>} />
+      <PageHeader title="Knowledge Hub" subtitle={editable ? "Browse, upload, index and delete the documents Clause & Effect answers from." : "Browse the documents Clause & Effect answers from."}
+        right={editable ? <button className="btn-primary" onClick={() => setUploading(true)}><Upload className="h-4 w-4" />Upload document</button>
+          : <span className="chip" title="Uploads, deletes and re-indexing are turned off so every visitor sees the same documents.">Read-only shared demo</span>} />
       <div className="mb-4 grid gap-3 sm:grid-cols-4">
         {[["Documents visible", all.length], ["Chunks indexed", totalChunks], ["Departments", uniq("department").length], ["Hidden by access control", docs.data?.hidden_count ?? 0]].map(([l, v]) => (
           <div key={l} className="card p-4"><div className="text-xs text-zinc-500">{l === "Chunks indexed" ? <Tip text="Documents are split into overlapping passages ('chunks'). Each chunk is embedded as a vector so the assistant can retrieve just the relevant part.">{l}</Tip> : l}</div><div className="mt-1 text-2xl font-semibold tabular-nums">{v}</div></div>
@@ -104,8 +107,10 @@ export default function KnowledgeHub() {
                 <td className="px-4 py-2.5 tabular-nums">{d.chunk_count}</td>
                 <td className="px-4 py-2.5 text-xs text-zinc-500">{fmtDate(d.indexed_at)}</td>
                 <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                  {editable && <>
                   <button className="p-1 text-zinc-400 hover:text-indigo-600" title="Re-index" onClick={async () => { await api.reindex(d.id); docs.reload(); }}><RefreshCw className="h-4 w-4" /></button>
                   <button className="p-1 text-zinc-400 hover:text-rose-600" title="Delete" onClick={async () => { if (confirm(`Delete "${d.title}" and its vectors?`)) { await api.deleteDocument(d.id); docs.reload(); } }}><Trash2 className="h-4 w-4" /></button>
+                  </>}
                 </td>
               </tr>
             ))}

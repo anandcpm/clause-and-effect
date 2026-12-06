@@ -84,12 +84,12 @@ class ChatService:
             log.warning("Follow-up generation failed", exc_info=True)
             return []
 
-    def stream(self, question: str, persona: Persona,
-               conversation_id: str | None = None) -> Iterator[Event]:
+    def stream(self, question: str, persona: Persona, conversation_id: str | None = None,
+               owner: str = "") -> Iterator[Event]:
         t_start = time.perf_counter()
         conv = self.repo.get_conversation(conversation_id) if conversation_id else None
-        if not conv or conv["persona"] != persona.id:
-            conv = self.repo.create_conversation(persona.id, question)
+        if not conv or conv["persona"] != persona.id or conv.get("owner", "") != owner:
+            conv = self.repo.create_conversation(persona.id, question, owner)
         history = self._history(conv["id"])
         # Input guardrails: PII is redacted before it is stored, embedded or sent anywhere.
         question, checks, blocked = guardrails.check_input(question, self.s.guardrails_enabled)

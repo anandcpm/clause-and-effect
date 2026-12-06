@@ -1,0 +1,35 @@
+# Render Blueprint: New > Blueprint in the Render dashboard, pick this repo, then fill in
+# the two secrets it asks for. See DEPLOY.md.
+services:
+  - type: web
+    name: clause-and-effect
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter          # persistent disks need a paid plan (about $7/month)
+    region: oregon
+    branch: main
+    autoDeploy: true       # redeploys on every push to main
+    healthCheckPath: /api/healthz
+    disk:
+      name: clause-effect-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: ENVIRONMENT
+        value: prod
+      - key: OPENAI_API_KEY
+        sync: false        # secret: entered in the dashboard, never stored in git
+      - key: ACCESS_PASSWORD
+        sync: false        # the shared password you give to visitors
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DAILY_BUDGET_USD
+        value: "2"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "10"
+      - key: RATE_LIMIT_PER_DAY
+        value: "150"
+      - key: ALLOW_DOCUMENT_CHANGES
+        value: "false"
+      - key: CORS_ORIGINS
+        value: ""          # UI and API share one origin, so no cross-origin access
