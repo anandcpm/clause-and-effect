@@ -147,10 +147,11 @@ function SignalBar({ label, value, tip }: { label: string; value: number; tip: s
   );
 }
 
-/** Plain RAG vs an enterprise context layer, pillar by pillar. */
+/** Basic RAG vs an enterprise context layer, pillar by pillar. */
 export const PILLARS: { pillar: string; plain: string; enterprise: string; here: string }[] = [
-  { pillar: "Ranking", plain: "Similarity only. An outdated copy that matches the wording best wins.", enterprise: "Blends relevance with freshness, authority, lifecycle, usage and team signals, and drops superseded versions.", here: "app/context/ranking.py" },
-  { pillar: "Security", plain: "Often one shared index; filtering, if any, happens after retrieval or in the prompt.", enterprise: "Source-system permissions synced and enforced inside retrieval, per user, before anything is ranked or sent.", here: "app/permissions/policy.py" },
-  { pillar: "Guardrails", plain: "Whatever is retrieved or typed goes to the model; you hope the prompt holds.", enterprise: "PII redaction, injection blocking, poisoned-content quarantine and output checks around every call.", here: "app/context/guardrails.py" },
-  { pillar: "Governance", plain: "Logs, maybe. No record of which documents shaped an answer, or why they were visible.", enterprise: "Per-answer lineage (owner, date, lifecycle, access rule) and a metadata-only audit trail.", here: "app/context/governance.py" },
+  { pillar: "Accuracy", plain: "Similarity only. An outdated copy that matches the wording best wins.", enterprise: "Ranks by relevance plus freshness, authority, lifecycle, usage and team, and drops superseded versions.", here: "app/context/ranking.py" },
+  { pillar: "Cost", plain: "Sends the top K passages every time and pays again for every repeat question.", enterprise: "Sends only passages worth sending, serves repeat questions from a permission-scoped cache, and never pays for blocked requests.", here: "app/context/cache.py" },
+  { pillar: "Guardrails", plain: "Whatever is retrieved or typed goes to the model; you hope the prompt holds.", enterprise: "Blocks jailbreaks, quarantines poisoned content, checks grounding and adds policy disclaimers around every call.", here: "app/context/guardrails.py" },
+  { pillar: "Security", plain: "Often one shared index; filtering, if any, happens after retrieval. Personal data goes to the model provider.", enterprise: "Source permissions enforced inside retrieval, per user, and personal data redacted before anything leaves.", here: "app/permissions/policy.py" },
+  { pillar: "Governance", plain: "No record of which documents shaped an answer, or why they were visible.", enterprise: "Per-answer lineage (owner, date, lifecycle, access rule) and a metadata-only audit trail.", here: "app/context/governance.py" },
 ];

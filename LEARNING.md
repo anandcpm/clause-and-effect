@@ -147,6 +147,11 @@ under a second, even if the full answer takes several.
   *Output*: redact personal contact details, measure grounding (share of sentences with a
   citation), and add BetterCallAI's UPL disclaimer to legal-judgement questions. Monitor mode
   runs the same checks without acting, which is how teams roll guardrails out safely.
+- **Cost:** three levers. A *context budget* sends only passages scoring at least 75% of the
+  best one (with real embeddings that is often 2–3 passages instead of 5, about 40% fewer input
+  tokens). A *permission-scoped answer cache* serves a repeat question for $0; the key includes
+  the asker's access scope, so a cached answer built from confidential sources is never served
+  to someone who can't read them. *Blocked requests* never reach the embedding or LLM API.
 - **Governance:** each source carries its *access rule*, owner, date and lifecycle (lineage), and
   every request writes a metadata-only `ai_audit` row: documents used and cited, count withheld,
   guardrail actions, outcome. Auditors (executives here) see all records; users see their own.

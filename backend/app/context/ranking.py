@@ -26,6 +26,9 @@ from app.providers.vectorstore.base import VectorHit
 WEIGHTS = {"freshness": 0.20, "authority": 0.15, "engagement": 0.05, "affinity": 0.05}
 BASE_BOOST = 1 - sum(WEIGHTS.values())
 HALF_LIFE_DAYS = 180
+# Context budget: after ranking, passages scoring below this share of the best one are not sent.
+# They rarely change the answer but always cost tokens (and can distract the model).
+CONTEXT_BUDGET = 0.75
 
 # How canonical a document type is. Policies and product docs are the source of truth;
 # meeting notes and chat exports are conversation about the truth.
@@ -144,3 +147,16 @@ def drop_superseded(ranked: list[Ranked], docs: dict[str, dict]) -> tuple[list[R
         else:
             kept.append(r)
     return kept, dropped
+
+
+def apply_budget(ranked: list[Ranked], ratio: float = CONTEXT_BUDGET) -> tuple[list[Ranked], list[Ranked]]:
+    """Keep passages scoring at least `ratio` x the best score; return (kept, pruned)."""
+    if not ranked:
+        return [], []
+    floor = ranked[0].score * ratio
+    kept = [r for r in ranked if r.score >= floor]
+    pruned = [r for r in ranked if r.score < floor]
+    for r in pruned:
+        r.reasons = [f"below the context budget ({round(r.score / ranked[0].score * 100)}% of "
+                     f"the best score)", *r.reasons]
+    return kept, pruned

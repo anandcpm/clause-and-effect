@@ -62,7 +62,7 @@ export type Retrieval = "semantic" | "keyword" | "hybrid";
 export interface RunConfig {
   mode: PlaygroundMode; retrieval: Retrieval; top_k: number;
   threshold: number | null; temperature: number | null; model: string | null;
-  system_prompt: string | null; ranking: Ranking; guardrails: boolean;
+  system_prompt: string | null; ranking: Ranking; guardrails: boolean; cache: boolean;
 }
 
 export type Ranking = "relevance" | "enterprise";
@@ -114,6 +114,7 @@ export interface PlaygroundResult {
   ranking: { mode: Ranking; pool: number; moved: number; pushed_out: { title: string; heading?: string; base_rank: number; reasons: string[] }[] } | null;
   quarantined: { title: string; heading?: string }[];
   governance: { audit_id: string; policy: string; outcome: string; withheld_by_sensitivity: Record<string, number> };
+  savings: { cache_hit: boolean; llm_call_avoided: boolean; tokens_saved: number; usd_saved: number; reasons: string[] };
 }
 
 export interface ChunkPreview {

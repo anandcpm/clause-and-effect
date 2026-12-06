@@ -12,7 +12,7 @@ from typing import Iterator
 
 from app.context import guardrails
 from app.context.governance import audit_record
-from app.context.ranking import EnterpriseRanker, drop_superseded
+from app.context.ranking import EnterpriseRanker, apply_budget, drop_superseded
 from app.core.config import Settings
 from app.db.repository import Repository
 from app.observability.pricing import cost_usd
@@ -101,16 +101,19 @@ class ChatService:
         k = self.s.top_k * 3 if self.s.enterprise_ranking else self.s.top_k
         r = self.retriever.retrieve(question, persona, k, self.s.similarity_threshold)
         if blocked:
-            r.hits, r.blocked_count = [], 0
+            basic, r.hits, r.blocked_count = [], [], 0
         elif self.s.enterprise_ranking:
             docs = self.ranker.doc_info()
             ranked = self.ranker.rerank(r.hits, [h.similarity for h in r.hits], persona, docs)
             ranked, _ = drop_superseded(ranked, docs)
-            r.hits = [x.hit for x in ranked[: self.s.top_k]]
-        before = len(r.hits)
-        r.hits, ctx_check = guardrails.check_context(r.hits, self.s.guardrails_enabled)
+            ranked, _ = apply_budget(ranked)
+            basic, r.hits = r.hits[: self.s.top_k], [x.hit for x in ranked[: self.s.top_k]]
+        else:
+            basic = r.hits
+        r.hits, ctx_check, poisoned = guardrails.check_context(r.hits, self.s.guardrails_enabled,
+                                                               basic)
         checks.append(ctx_check)
-        quarantined = before - len(r.hits)
+        quarantined = len(poisoned) if self.s.guardrails_enabled else 0
         sources = [source_payload(i, h) for i, h in enumerate(r.hits, start=1)]
         yield Event("retrieval", {
             "sources": sources, "blocked_count": r.blocked_count, "threshold": r.threshold,

@@ -135,16 +135,20 @@ metrics (never questions, answers or document text), which is why the dashboard 
 flowchart LR
   Q[question + persona] --> IG[input guardrails<br/>PII redaction · injection block]
   IG -- blocked --> AUD
-  IG --> R[permission-aware retrieval<br/>Chroma where + can_access]
+  IG --> C{answer cache<br/>question + access scope<br/>+ corpus version}
+  C -- hit, $0 --> AUD
+  C -- miss --> R[permission-aware retrieval<br/>Chroma where + can_access]
   R -->|top_k × 3 candidates| RK[EnterpriseRanker<br/>relevance × signals × lifecycle]
-  RK --> SS[drop superseded<br/>if replacement present]
+  RK --> SS[drop superseded<br/>if replacement present<br/>+ context budget]
   SS --> CG[context guardrail<br/>quarantine embedded instructions]
   CG --> LLM[LLM]
   LLM --> OG[output guardrails<br/>PII · grounding · UPL note]
   OG --> AUD[(ai_audit<br/>metadata only)]
 ```
 
-`app/context/` holds the three pieces: `ranking.py`, `guardrails.py` and `governance.py`. The
+`app/context/` holds the pieces: `ranking.py`, `guardrails.py`, `governance.py` and `cache.py`
+(in-memory, per process, keyed by the redacted question, the asker's access scope and a corpus
+version, so an answer is never served to someone with different permissions). The
 Playground toggles ranking (`relevance` / `enterprise`) and guardrails (monitor / enforce) per run;
 permissions are never a toggle. The Assistant runs with both on (output guardrails excepted,
 because its answer is streamed). `ai_audit` stores which documents were used (and cited), how many
