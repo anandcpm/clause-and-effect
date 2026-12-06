@@ -1,0 +1,161 @@
+# Architecture
+
+## System overview
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React + Vite UI<br/>persona switcher]
+  end
+  subgraph Backend[FastAPI backend]
+    API[REST + SSE routes]
+    AUTH[current_persona()<br/>simulated identity]
+    RAG[RAG ChatService]
+    RET[Retriever<br/>+ access policy]
+    ING[Ingestion pipeline]
+    REPO[(SQLite<br/>docs · chats · metrics)]
+  end
+  VDB[(ChromaDB<br/>vectors + metadata)]
+  LLM{{LLM provider<br/>OpenAI / mock}}
+  EMB{{Embedding provider<br/>OpenAI / local}}
+
+  UI -- "/api (X-Persona header)" --> API
+  API --> AUTH --> RAG --> RET --> VDB
+  RET --> EMB
+  RAG --> LLM
+  API --> ING --> EMB
+  ING --> VDB
+  ING --> REPO
+  RAG --> REPO
+```
+
+API keys exist only in the backend. In dev, Vite proxies `/api` to FastAPI; in Docker, nginx does.
+
+## Ingestion flow (steps 1–5)
+
+```mermaid
+sequenceDiagram
+  participant U as Knowledge Hub / seed script
+  participant P as IngestionPipeline
+  participant X as Extractor
+  participant C as Chunker
+  participant E as Embeddings
+  participant V as ChromaDB
+  participant S as SQLite
+  U->>P: file bytes + metadata
+  P->>X: extract_text (PDF/DOCX/MD/TXT, YAML front matter)
+  P->>S: insert document (status=pending)
+  P->>C: chunk_text(size, overlap) — heading-aware
+  P->>E: embed("title + heading + chunk")
+  P->>V: upsert vectors + metadata (department, sensitivity, …)
+  P->>S: status=indexed, chunk_count
+```
+
+## Question-answering flow (steps 6–10)
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as /api/chat/stream
+  participant R as Retriever
+  participant V as ChromaDB
+  participant L as LLM
+  B->>A: question + X-Persona
+  A-->>B: event: conversation
+  A->>R: retrieve(question, persona)
+  R->>V: query(embedding, where = persona filter)
+  R->>R: re-check can_access() on every hit; apply similarity threshold
+  R->>V: unfiltered query → count withheld chunks only
+  A-->>B: event: retrieval (sources, blocked_count)
+  alt no hits above threshold
+    A-->>B: tokens: "I don't have enough information…" (LLM not called)
+  else hits
+    A->>L: system prompt + history + <sources> + <question>
+    L-->>A: streamed deltas
+    A-->>B: event: token …
+  end
+  A->>A: parse [n] citations, follow-ups, usage, cost; log metrics
+  A-->>B: event: done
+```
+
+## Permission model (simulated)
+
+| Persona | Departments ("department" docs) | Confidential |
+|---|---|---|
+| Sales Representative | Sales, Customer Success, Product Management | ✗ |
+| Customer Success Manager | Customer Success, Customer Support, Sales, Product Management | ✗ |
+| Engineering Manager | Engineering, Product Management, Customer Support | ✗ |
+| Executive | all | ✓ |
+
+Documents tagged `company` are visible to everyone. Enforcement happens in `Retriever` (Chroma
+`where` filter + Python re-check) and in every document endpoint (`403`). The frontend never
+filters for security.
+
+## Provider interfaces
+
+```mermaid
+classDiagram
+  class LLMProvider { +stream_chat(messages) +complete(messages) }
+  class EmbeddingProvider { +embed(texts) +default_threshold }
+  class VectorStore { +upsert() +query(where) +delete_document() }
+  LLMProvider <|-- OpenAIProvider
+  LLMProvider <|-- MockProvider
+  LLMProvider <|.. AnthropicProvider : future
+  LLMProvider <|.. OllamaProvider : future
+  EmbeddingProvider <|-- OpenAIEmbeddings
+  EmbeddingProvider <|-- LocalHashEmbeddings
+  VectorStore <|-- ChromaVectorStore
+  VectorStore <|.. PgVectorStore : future
+```
+
+`OPENAI_BASE_URL` already allows any OpenAI-compatible endpoint (Azure OpenAI, vLLM, Ollama's
+OpenAI API).
+
+## Extension points (Phase 4, not implemented)
+
+```mermaid
+flowchart TB
+  subgraph Ingestion side
+    CONN[connectors/base.py<br/>Drive · Slack · Jira · Confluence · GitHub · Salesforce · Gong] --> ING[IngestionPipeline]
+    JOBS[Scheduled jobs<br/>sync · re-index · evals] --> CONN
+  end
+  subgraph Answer side
+    AG[agents/ orchestrator<br/>tool calling, multi-agent] --> MCPC[mcp/ client → external tools]
+    AG --> RET[Retriever]
+    GR[graph/ GraphRAG<br/>entities.json] --> RET
+  end
+  MCPS[mcp/ server] --> RET
+  SSO[SSO / OIDC] --> P[current_persona()]
+```
+
+Connectors (bulk ingestion) and MCP (live tool use at answer time) are separate on purpose:
+different security models, latencies and failure modes.
+
+## Data stores
+
+| Store | Holds | Production equivalent |
+|---|---|---|
+| SQLite `clause_effect.db` | documents (+full text), conversations, messages, request metrics, feedback, views | PostgreSQL |
+| ChromaDB `chroma/` | chunk text, vectors, filterable metadata; one collection per embedding model | pgvector, OpenSearch, Pinecone |
+| `uploads/` | original uploaded files | S3 / GCS / Azure Blob |
+
+All under `DATA_DIR` (default `data/runtime`, `/data` in Docker).
+
+## Future cloud deployment (not provisioned)
+
+The two containers map directly onto managed services:
+
+| | AWS | Google Cloud | Azure |
+|---|---|---|---|
+| Frontend | S3 + CloudFront | Cloud Storage + CDN / Cloud Run | Static Web Apps |
+| Backend | ECS Fargate / App Runner | Cloud Run | Container Apps |
+| SQLite → | RDS PostgreSQL | Cloud SQL | Azure Database for PostgreSQL |
+| Chroma → | RDS + pgvector / OpenSearch | Cloud SQL + pgvector / Vertex Vector Search | PG + pgvector / AI Search |
+| Uploads → | S3 | GCS | Blob Storage |
+| Secrets | Secrets Manager | Secret Manager | Key Vault |
+| SSO | Cognito / Okta | Identity Platform / Okta | Entra ID |
+
+Steps: (1) implement `PgVectorStore` and a Postgres repository, (2) object-storage upload
+adapter, (3) OIDC in `current_persona()`, (4) push images to a registry, (5) deploy with
+secrets injected as env vars, (6) set `CORS_ORIGINS` to the real domain. Single-instance
+Chroma/SQLite must not be scaled horizontally — move to managed databases first.

@@ -1,0 +1,15 @@
+# Local container run. Same images can go to Cloud Run / ECS / Azure Container Apps.
+services:
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    env_file: [.env]
+    environment:
+      DATA_DIR: /data
+      CORS_ORIGINS: http://localhost:8080
+    volumes: [clause-effect-data:/data]
+  frontend:
+    build: { context: frontend }
+    ports: ["8080:80"]
+    depends_on: [backend]
+volumes:
+  clause-effect-data:

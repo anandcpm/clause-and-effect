@@ -1,0 +1,88 @@
+# Clause & Effect
+
+***Every clause counts.***
+
+An enterprise AI demo: a permission-aware RAG assistant over the synthetic internal knowledge
+of BetterCallAI, a fictional legal-tech company. Built to **learn** modern enterprise AI
+architecture and to **demo** it in solutions-engineering conversations.
+
+> All company data is synthetic. Access control is simulated, not production authentication.
+
+## What works today (Phase 1 + early Phase 2)
+
+| Feature | Status |
+|---|---|
+| AI Assistant: streaming answers, inline citations, expandable sources, follow-ups, history, feedback | ✅ |
+| "Insufficient evidence" detection (threshold gate + grounded prompt) | ✅ |
+| Ingestion: PDF, DOCX, Markdown, TXT → chunks → embeddings → ChromaDB | ✅ |
+| Knowledge Hub: browse, upload, re-index, delete, status, chunk counts | ✅ |
+| 44 synthetic documents across 8 departments + entity graph for GraphRAG | ✅ |
+| Demo personas with backend-enforced document permissions | ✅ (preview of Phase 2) |
+| Home, Customer Stories, Data Sources, light/dark mode | ✅ |
+| Offline demo mode (no API key needed) | ✅ |
+| Enterprise Search, AI Playground, Observability, Evals | 🔜 Phase 2–3 (see ROADMAP.md) |
+
+## Quick start (macOS)
+
+Prerequisites: [uv](https://docs.astral.sh/uv/) (Python manager) and Node.js 20+.
+
+```bash
+make env        # creates .env from .env.example — add OPENAI_API_KEY (optional)
+make install    # backend deps (uv) + frontend deps (npm)
+make seed       # index the synthetic dataset (also happens automatically on first start)
+make dev        # backend :8000 + frontend :5173
+```
+
+Open **http://localhost:5173**. API docs: http://localhost:8000/docs.
+
+### With or without an OpenAI key
+
+- **No key → offline demo mode.** Embeddings use a local hashing model and answers are
+  *extractive* (sentences picked from retrieved passages, with citations). Everything —
+  retrieval, citations, permissions, streaming — works with zero cost. Badge shows
+  "Offline demo mode".
+- **With `OPENAI_API_KEY`** → OpenAI embeddings (`text-embedding-3-small`) and a generative
+  model (`LLM_MODEL`, default `gpt-4.1-mini`). Restart the backend; documents are re-embedded
+  automatically into a new vector collection.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `make install` | Install dependencies |
+| `make env` | Create `.env` from the template |
+| `make seed` | Load/refresh the synthetic dataset |
+| `make reset` | Wipe documents, vectors, chats, metrics — then re-seed |
+| `make dev` | Run backend + frontend |
+| `make backend` / `make frontend` | Run one side only |
+| `make test` | Backend tests (offline) + frontend type-check |
+| `make docker-up` | Run in Docker at http://localhost:8080 |
+
+## Project layout
+
+```
+backend/app/
+  core/          settings (.env), logging with secret redaction
+  providers/     llm/ embeddings/ vectorstore/ — swappable interfaces + implementations
+  ingestion/     extract → chunk → embed → store
+  rag/           retriever (permission-filtered), prompts, chat service (SSE)
+  permissions/   simulated personas + access policy
+  db/            SQLite repository (documents, conversations, metrics)
+  api/routes/    REST + streaming endpoints
+  connectors/ mcp/ agents/ graph/   Phase 4 extension points (interfaces/notes only)
+backend/tests/   pytest suite (runs fully offline)
+frontend/src/    React + TypeScript + Tailwind UI
+data/seed/       synthetic documents + entities.json
+data/eval/       evaluation questions (used in Phase 3)
+data/runtime/    SQLite, Chroma, uploads (git-ignored; DATA_DIR)
+```
+
+## Security notes
+
+- API keys live only in the backend `.env`; the browser talks to `/api` and never sees them.
+- `.env` and `data/runtime/` are git-ignored.
+- Logs exclude prompts and document text unless `LOG_SENSITIVE_CONTENT=true`; API keys are redacted.
+- CORS origins are configurable (`CORS_ORIGINS`).
+
+More: [ARCHITECTURE.md](ARCHITECTURE.md) · [LEARNING.md](LEARNING.md) · [DEMO.md](DEMO.md) ·
+[ROADMAP.md](ROADMAP.md) · [CLAUDE.md](CLAUDE.md)

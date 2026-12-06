@@ -1,0 +1,57 @@
+{
+  "_note": "SYNTHETIC DATA. All entities are fictional. Intended for future GraphRAG experiments.",
+  "company": {"name": "BetterCallAI, Inc.", "brand": "BetterCallAI", "hq": "Austin, TX", "founded": 2019, "employees": 640},
+  "products": [
+    {"id": "formation", "name": "BetterCallAI Formation", "description": "LLC, corporation and nonprofit formation"},
+    {"id": "registered_agent", "name": "BetterCallAI Registered Agent", "description": "Registered agent service in all 50 states"},
+    {"id": "docs", "name": "BetterCallAI Docs", "description": "Contract templates, drafting and e-signature"},
+    {"id": "counsel", "name": "BetterCallAI Counsel", "description": "Attorney subscription plan via the attorney network"},
+    {"id": "trademark", "name": "BetterCallAI Trademark", "description": "Trademark search and USPTO filing"},
+    {"id": "estate", "name": "BetterCallAI Estate", "description": "Wills, trusts and power of attorney"},
+    {"id": "autopilot", "name": "Compliance Autopilot", "description": "Annual report and compliance deadline automation (beta)"},
+    {"id": "partner_api", "name": "BetterCallAI Partner API", "description": "Embedded formation and compliance for partners"}
+  ],
+  "employees": [
+    {"id": "maya_okafor", "name": "Maya Okafor", "title": "CEO", "department": "Executive"},
+    {"id": "daniel_reyes", "name": "Daniel Reyes", "title": "CFO", "department": "Finance"},
+    {"id": "grace_kim", "name": "Grace Kim", "title": "Corporate Controller", "department": "Finance"},
+    {"id": "priya_raman", "name": "Priya Raman", "title": "VP Sales", "department": "Sales"},
+    {"id": "jordan_blake", "name": "Jordan Blake", "title": "Account Executive", "department": "Sales"},
+    {"id": "lena_hartmann", "name": "Lena Hartmann", "title": "Sales Director, Partnerships", "department": "Sales"},
+    {"id": "elena_vasquez", "name": "Elena Vasquez", "title": "Director of Customer Success", "department": "Customer Success"},
+    {"id": "marcus_chen", "name": "Marcus Chen", "title": "Customer Success Manager", "department": "Customer Success"},
+    {"id": "sarah_whitfield", "name": "Sarah Whitfield", "title": "General Counsel", "department": "Legal"},
+    {"id": "aisha_patel", "name": "Aisha Patel", "title": "VP Product", "department": "Product Management"},
+    {"id": "tom_lindqvist", "name": "Tom Lindqvist", "title": "Senior Product Manager", "department": "Product Management"},
+    {"id": "kenji_watanabe", "name": "Kenji Watanabe", "title": "VP Engineering", "department": "Engineering"},
+    {"id": "rosa_delgado", "name": "Rosa Delgado", "title": "Engineering Manager, Platform", "department": "Engineering"},
+    {"id": "nadia_brooks", "name": "Nadia Brooks", "title": "Head of People", "department": "Human Resources"},
+    {"id": "omar_haddad", "name": "Omar Haddad", "title": "Support Operations Lead", "department": "Customer Support"}
+  ],
+  "customers": [
+    {"id": "cedar_pine", "name": "Cedar & Pine Coffee Roasters", "segment": "SMB", "industry": "Food & Beverage", "products": ["formation", "trademark", "counsel"], "csm": "marcus_chen"},
+    {"id": "harborview", "name": "Harborview Dental Group", "segment": "SMB", "industry": "Healthcare", "products": ["autopilot", "registered_agent"], "csm": "marcus_chen"},
+    {"id": "lumenfield", "name": "Lumenfield Solar", "segment": "Mid-market", "industry": "Energy", "products": ["registered_agent", "formation", "autopilot"], "csm": "elena_vasquez"},
+    {"id": "pixelmint", "name": "Pixelmint Studios", "segment": "SMB", "industry": "Creative agency", "products": ["docs", "counsel"], "csm": "marcus_chen"},
+    {"id": "orbitkite", "name": "Orbitkite Drones", "segment": "Mid-market", "industry": "Aerospace", "products": ["autopilot", "registered_agent", "trademark"], "ae": "jordan_blake"},
+    {"id": "tidewater", "name": "Tidewater Logistics", "segment": "Mid-market", "industry": "Logistics", "products": ["counsel", "registered_agent"], "csm": "marcus_chen"},
+    {"id": "fernway", "name": "Fernway Bank", "segment": "Partner", "industry": "Banking", "products": ["partner_api", "formation"], "owner": "lena_hartmann"},
+    {"id": "quillstone", "name": "Quillstone Accounting", "segment": "Partner", "industry": "Accounting", "products": ["partner_api"], "owner": "lena_hartmann"},
+    {"id": "granite_peak", "name": "Granite Peak Fitness", "segment": "Mid-market", "industry": "Fitness franchise", "products": ["formation", "docs"], "ae": "jordan_blake"}
+  ],
+  "competitors": [
+    {"id": "filefast", "name": "FileFast", "positioning": "Low-cost, self-serve formation"},
+    {"id": "lawloop", "name": "LawLoop", "positioning": "Compliance-focused platform for growing companies"},
+    {"id": "counselcloud", "name": "CounselCloud", "positioning": "Attorney marketplace"}
+  ],
+  "relationships": [
+    {"from": "orbitkite", "type": "evaluated_competitor", "to": "lawloop"},
+    {"from": "jordan_blake", "type": "closed_deal", "to": "orbitkite"},
+    {"from": "lena_hartmann", "type": "owns_partnership", "to": "fernway"},
+    {"from": "tidewater", "type": "at_risk_due_to", "to": "counsel"},
+    {"from": "tom_lindqvist", "type": "owns_product", "to": "autopilot"},
+    {"from": "rosa_delgado", "type": "led_incident_review", "to": "incident_2026_08_14"},
+    {"from": "harborview", "type": "reference_customer_for", "to": "autopilot"},
+    {"from": "cedar_pine", "type": "reference_customer_for", "to": "counsel"}
+  ]
+}

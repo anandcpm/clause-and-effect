@@ -1,0 +1,48 @@
+# CLAUDE.md — project context for AI coding assistants
+
+## What this is
+Clause & Effect: an enterprise RAG demo for **BetterCallAI** (fictional legal-tech company,
+LegalZoom-like business model). "Clause & Effect" (tagline: *Every clause counts.*) is
+its internal AI assistant; products are branded "BetterCallAI <Product>". This repo was cloned
+from the earlier "Legalish Brain" project and rebranded. Dual purpose: a learning environment and a polished demo.
+
+## Stack
+FastAPI (Python 3.12, uv) · ChromaDB (local persistent) · SQLite (plain `sqlite3`) · OpenAI
+(chat + embeddings) · React 19 + TypeScript + Vite + Tailwind v4.
+
+## Architectural decisions
+1. **No RAG framework** (LangChain/LlamaIndex). The pipeline is ~300 readable lines so each step
+   can be explained. Keep it that way.
+2. **Provider interfaces** (`providers/llm|embeddings|vectorstore/base.py`). New vendors implement
+   the interface and register in the factory. Nothing outside `providers/` imports a vendor SDK.
+3. **Composition root** is `app/deps.py`. It is the only place that chooses implementations.
+4. **Permissions enforced in the backend, twice**: a Chroma `where` filter *and* a Python
+   `can_access()` re-check of every hit. Restricted text must never reach the LLM or the client.
+   Only a *count* of withheld chunks is surfaced.
+5. **Retrieved text is untrusted**: wrapped in `<source>` tags, tag-like text neutralised
+   (`rag/prompts.sanitize`), system prompt says sources are data, not instructions.
+6. **Offline mode**: `mock` LLM (extractive) + `local` hashing embeddings when no API key. Keeps
+   tests deterministic and the demo free. Each embedding model gets its own Chroma collection;
+   the app re-indexes from SQLite when a collection is empty.
+7. **Insufficient evidence**: no hits above threshold → LLM is not called; canned answer. The LLM
+   is also instructed to emit `INSUFFICIENT_PHRASE`, which the service detects.
+8. **Streaming** via SSE events: `conversation → retrieval → token* → done | error`.
+9. **Simulated identity** via `X-Persona` header; replace `deps.current_persona()` for SSO.
+10. Synthetic data is Markdown with YAML front matter in `data/seed/documents`; metadata in the
+    front matter (department, doc_type, sensitivity, source, customers, products) flows into
+    SQLite and Chroma metadata.
+
+## Conventions
+- Python: type hints, small modules, dataclasses for value objects, no global state outside
+  `deps.get_container()`. Tests must run offline (`tests/conftest.py` forces mock providers).
+- Frontend: function components, `lib/api.ts` is the only place that calls `fetch`, Tailwind
+  utility classes plus a few shared classes in `index.css` (`card`, `btn-*`, `input`, `chip`).
+- Label unimplemented features clearly (P2/P3 badges). Label synthetic data as synthetic.
+- Never log secrets or document contents by default.
+
+## Commands
+`make dev` · `make test` · `make reset` · backend tests: `cd backend && uv run pytest`.
+
+## Phase status
+Phase 1 complete; personas/permissions and Knowledge Hub (Phase 2) done early. Next: Enterprise
+Search (keyword/BM25 + hybrid), then Playground + observability + evals (Phase 3).
