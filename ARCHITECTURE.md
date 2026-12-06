@@ -78,6 +78,29 @@ sequenceDiagram
   A-->>B: event: done
 ```
 
+## Enterprise Search flow (Phase 2)
+
+```mermaid
+flowchart LR
+  Q[query + filters + X-Persona] --> T[query_terms<br/>lowercase, drop stopwords]
+  T --> K["Keyword: SQLite FTS5<br/>MATCH quoted terms · BM25<br/>+ SQL access clause"]
+  Q --> S["Semantic: embed query →<br/>Chroma where = filters AND persona"]
+  K --> P1[can_access re-check]
+  S --> P2[can_access re-check<br/>+ similarity threshold]
+  P1 --> F{mode}
+  P2 --> F
+  F -- keyword --> R[rank by BM25]
+  F -- semantic --> R2[rank by cosine]
+  F -- hybrid --> RRF["RRF: Σ 1/(60 + rank)"]
+  R & R2 & RRF --> D[one result per document<br/>excerpt + highlight stems]
+  D --> O[results + blocked_count + latency]
+```
+
+The FTS5 table `chunks_fts` holds the same chunks as Chroma (written in the same ingestion
+step), so keyword and semantic results refer to identical `document_id::chunk_index` ids and can
+be fused. In production this would be OpenSearch/Elasticsearch (BM25) plus a vector index, or
+PostgreSQL with `tsvector` + pgvector.
+
 ## Permission model (simulated)
 
 | Persona | Departments ("department" docs) | Confidential |
@@ -135,7 +158,7 @@ different security models, latencies and failure modes.
 
 | Store | Holds | Production equivalent |
 |---|---|---|
-| SQLite `clause_effect.db` | documents (+full text), conversations, messages, request metrics, feedback, views | PostgreSQL |
+| SQLite `clause_effect.db` | documents (+full text), FTS5 keyword index of chunks, conversations, messages, request metrics, feedback, views | PostgreSQL (+ tsvector / OpenSearch) |
 | ChromaDB `chroma/` | chunk text, vectors, filterable metadata; one collection per embedding model | pgvector, OpenSearch, Pinecone |
 | `uploads/` | original uploaded files | S3 / GCS / Azure Blob |
 

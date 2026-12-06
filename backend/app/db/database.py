@@ -83,6 +83,13 @@ CREATE TABLE IF NOT EXISTS document_views (
     persona TEXT NOT NULL,
     viewed_at TEXT NOT NULL
 );
+-- Keyword index (Phase 2): one row per chunk, BM25-ranked full-text search.
+-- porter = English stemming ("employees" matches "employee").
+CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
+    chunk_id UNINDEXED, document_id UNINDEXED, chunk_index UNINDEXED,
+    title, heading, text,
+    tokenize = 'porter unicode61'
+);
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id);
 CREATE INDEX IF NOT EXISTS idx_views_persona ON document_views(persona, viewed_at);
 """

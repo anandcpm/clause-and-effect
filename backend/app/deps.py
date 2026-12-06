@@ -21,6 +21,7 @@ from app.providers.llm.factory import build_llm
 from app.providers.vectorstore.chroma_store import ChromaVectorStore
 from app.rag.retriever import Retriever
 from app.rag.service import ChatService
+from app.search.service import SearchService
 
 
 @dataclass
@@ -33,6 +34,7 @@ class Container:
     pipeline: IngestionPipeline
     retriever: Retriever
     chat: ChatService
+    search: SearchService
 
 
 def build_container(settings: Settings) -> Container:
@@ -47,6 +49,7 @@ def build_container(settings: Settings) -> Container:
         pipeline=IngestionPipeline(repo, embeddings, store, settings.chunk_size,
                                    settings.chunk_overlap),
         retriever=retriever, chat=ChatService(settings, repo, retriever, llm),
+        search=SearchService(repo, embeddings, store, settings.similarity_threshold),
     )
 
 

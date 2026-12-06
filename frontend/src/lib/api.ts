@@ -1,4 +1,4 @@
-import type { Conversation, DocumentMeta, Health, Message, Persona } from "./types";
+import type { Conversation, DocumentMeta, Health, Message, Persona, SearchMode, SearchResponse } from "./types";
 
 let currentPersona = localStorage.getItem("persona") || "executive";
 export const setApiPersona = (id: string) => { currentPersona = id; };
@@ -32,6 +32,11 @@ export const api = {
   conversations: () => req<Conversation[]>("/conversations"),
   conversation: (id: string) => req<Conversation & { messages: Message[] }>(`/conversations/${id}`),
   deleteConversation: (id: string) => req<void>(`/conversations/${id}`, { method: "DELETE" }),
+  search: (q: string, mode: SearchMode, filters: Record<string, string> = {}, limit = 10) => {
+    const params = new URLSearchParams({ q, mode, limit: String(limit) });
+    Object.entries(filters).forEach(([k, v]) => v && params.set(k, v));
+    return req<SearchResponse>(`/search?${params}`);
+  },
   metrics: () => req<Record<string, number | null>>("/metrics/summary"),
   feedback: (message_id: string, rating: number) =>
     req("/feedback", { method: "POST", body: JSON.stringify({ message_id, rating }),

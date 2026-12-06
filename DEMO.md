@@ -49,8 +49,19 @@ ask the assistant about it. Delete it and ask again → insufficient evidence.
 - *"Why is Tidewater Logistics at risk of churning?"* → health score 42, attorney response 3.1 days.
 - *"What are the onboarding steps for a new BetterCallAI Counsel customer?"*
 
+## 8. Enterprise Search: keyword vs semantic vs hybrid (3 min)
+1. Enterprise Search → click **REJECT TEST LLC** (opens Compare all). Keyword nails the Partner
+   API docs; semantic finds little. Talking point: *exact identifiers need keyword search.*
+2. Click **Why did Orbitkite pick us over LawLoop?** → hybrid's top result is ranked well in
+   *both* lists (KW #1 · SEM #1). Switch to **Hybrid** to see highlighted excerpts and scores.
+3. Filter by **Department = Customer Support** and search *refund* to show faceted filtering.
+4. Search *revenue gross margin ARR* as **Executive**, then as **Sales Representative**: the
+   confidential finance documents disappear and an amber chip says how many matches were hidden.
+5. Click a result title → the document opens with the matching passage highlighted.
+
 ## Enterprise talking points
 - Modular providers: swap OpenAI for Anthropic/Gemini/local models, Chroma for pgvector.
 - Observability already logs latency, tokens, cost, blocked chunks and insufficient-evidence
   rate per request (dashboard in Phase 3).
 - Connectors vs MCP: ingestion pipelines vs live tool use — different security models.
+- Search and the assistant share one permission layer; neither trusts the frontend.

@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import chat, documents, system
+from app.api.routes import chat, documents, search, system
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.deps import get_container
@@ -29,9 +29,8 @@ async def lifespan(_: FastAPI):
     if settings.auto_seed and not c.repo.list_documents():
         log.info("Empty database — seeding synthetic demo dataset")
         seed(c)
-    elif c.repo.list_documents() and c.store.count() == 0:
-        log.info("Vector collection for %s is empty — re-indexing stored documents",
-                 c.embeddings.collection_suffix)
+    elif c.repo.list_documents() and (c.store.count() == 0 or c.repo.count_chunks() == 0):
+        log.info("Vector collection or keyword index is empty — re-indexing stored documents")
         reindex_all(c)
     yield
 
@@ -44,7 +43,7 @@ def create_app() -> FastAPI:
         CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=False,
         allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type", "X-Persona"],
     )
-    for r in (system.router, documents.router, chat.router):
+    for r in (system.router, documents.router, chat.router, search.router):
         app.include_router(r, prefix="/api")
     return app
 

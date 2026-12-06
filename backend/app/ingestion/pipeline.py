@@ -96,6 +96,8 @@ class IngestionPipeline:
                 )
                 for c, v in zip(chunks, vectors)
             ])
+            self.repo.replace_chunks(doc_id, doc["title"],
+                                     [(c.index, c.heading, c.text) for c in chunks])
             self.repo.update_document(doc_id, status="indexed", chunk_count=len(chunks),
                                       indexed_at=now_iso())
             log.info("Indexed document %s (%d chunks)", doc_id, len(chunks))
