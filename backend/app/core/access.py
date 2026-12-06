@@ -92,6 +92,12 @@ class RateLimiter:
             q.extend([now] * weight)
             return None
 
+    def recent(self, key: str, window: int) -> int:
+        """How many hits `key` has in the last `window` seconds, without recording one."""
+        now = time.time()
+        with self._lock:
+            return sum(1 for t in self._hits.get(key, ()) if t > now - window)
+
     def reset(self) -> None:
         with self._lock:
             self._hits.clear()
@@ -127,8 +133,12 @@ def gate(s: Settings, request: Request) -> JSONResponse | None:
 
 
 def login_allowed(request: Request) -> bool:
-    return limiter.allow("login:" + client_ip(request), 1,
-                         [(LOGIN_ATTEMPTS, LOGIN_WINDOW_S)]) is None
+    """Only failed attempts count, so a visitor with the right password is never locked out."""
+    return limiter.recent("login:" + client_ip(request), LOGIN_WINDOW_S) < LOGIN_ATTEMPTS
+
+
+def record_failed_login(request: Request) -> None:
+    limiter.allow("login:" + client_ip(request), 1, [(0, LOGIN_WINDOW_S)])  # record only
 
 
 def _human(seconds: int) -> str:
