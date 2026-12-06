@@ -410,7 +410,7 @@ export default function Playground() {
   const d = cfg.data;
   return (
     <div className="mx-auto max-w-7xl px-4 py-5 sm:px-8 sm:py-8">
-      <PageHeader title="AI Playground" subtitle={tab === "demo" ? "One question, two pipelines: a typical LLM setup versus an enterprise context layer." : tab === "compare" ? "Every knob and every step: retrieved passages, ranking signals, guardrails, the exact prompt, tokens, cost and latency." : "See how chunk size and overlap split a document."}
+      <PageHeader title="Better Call AI" subtitle={tab === "demo" ? "AI Playground to compare benefits of an Enterprise AI Context Layer to a typical BYO LLM+RAG setup." : tab === "compare" ? "Every knob and every step: retrieved passages, ranking signals, guardrails, the exact prompt, tokens, cost and latency." : "See how chunk size and overlap split a document."}
         right={
           <div className="flex rounded-lg border border-zinc-200 p-0.5 dark:border-zinc-700">
             {([["demo", "A vs B demo", Building2], ["compare", "Advanced lab", FlaskConical], ["chunks", "Chunking lab", Scissors]] as const).map(([k, l, Icon]) => (

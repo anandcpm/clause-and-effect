@@ -21,7 +21,7 @@ architecture and to **demo** it in solutions-engineering conversations.
 | Enterprise Search: keyword (BM25), semantic, hybrid (RRF), side-by-side compare, filters, highlighted excerpts | ✅ |
 | Home, Customer Stories, Data Sources, light/dark mode | ✅ |
 | Offline demo mode (no API key needed) | ✅ |
-| AI Playground: two pipelines side by side (LLM only vs RAG, semantic/keyword/hybrid), live knobs, exact prompt, tokens, cost, latency; chunking lab | ✅ |
+| Better Call AI (AI Playground): two pipelines side by side (LLM only vs RAG, semantic/keyword/hybrid), live knobs, exact prompt, tokens, cost, latency; chunking lab | ✅ |
 | Observability: requests, cost, p50/p95 latency, tokens, refusal and access-control rates, breakdowns, recent requests | ✅ |
 | Evaluations: 13-question set scored on retrieval, citations, answers, refusals, permission leaks, stale sources and guardrails; run history | ✅ |
 | Enterprise context layer: signal-based ranking (freshness, authority, lifecycle, engagement, team), guardrails (PII, prompt injection, poisoned passages, grounding, legal-advice disclaimer), per-source lineage, a metadata-only audit trail, and cost control (context budget, permission-scoped answer cache, no spend on blocked requests). The Playground's **A vs B demo** compares it with LLM only / LLM + RAG across accuracy, cost, guardrails, security and governance | ✅ |

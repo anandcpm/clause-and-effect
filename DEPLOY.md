@@ -29,7 +29,7 @@ plus OpenAI usage (at most `DAILY_BUDGET_USD` a day, $2 by default).
    `SESSION_SECRET` is generated for you. Secrets live in Render, never in git.
 5. Click **Apply**. The first start seeds the synthetic dataset onto the disk, which embeds
    99 chunks with OpenAI (well under one cent).
-6. Open the service URL, sign in with the password, and try the AI Playground.
+6. Open the service URL, sign in with the password, and try **Better Call AI** (the AI Playground).
 
 After that, every push to `main` redeploys automatically. The disk keeps documents,
 conversations, metrics and the audit trail across deploys.
