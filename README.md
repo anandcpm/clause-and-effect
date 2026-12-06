@@ -101,5 +101,5 @@ data/runtime/    SQLite, Chroma, uploads (git-ignored; DATA_DIR)
 - Logs exclude prompts and document text unless `LOG_SENSITIVE_CONTENT=true`; API keys are redacted.
 - CORS origins are configurable (`CORS_ORIGINS`).
 
-More: [ARCHITECTURE.md](ARCHITECTURE.md) · [LEARNING.md](LEARNING.md) · [DEMO.md](DEMO.md) ·
+More: [ARCHITECTURE-OVERVIEW.md](ARCHITECTURE-OVERVIEW.md) (visual tour) · [ARCHITECTURE.md](ARCHITECTURE.md) · [LEARNING.md](LEARNING.md) · [DEMO.md](DEMO.md) ·
 [ROADMAP.md](ROADMAP.md) · [CLAUDE.md](CLAUDE.md)
