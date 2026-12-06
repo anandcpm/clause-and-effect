@@ -21,6 +21,7 @@ class RunConfigIn(BaseModel):
     system_prompt: str | None = Field(default=None, max_length=8000)
     ranking: Literal["relevance", "enterprise"] = "relevance"
     guardrails: bool = False
+    cache: bool = False
 
     def to_config(self) -> RunConfig:
         return RunConfig(**self.model_dump(include=set(RunConfigIn.model_fields)))

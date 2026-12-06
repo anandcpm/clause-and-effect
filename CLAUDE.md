@@ -45,7 +45,9 @@ FastAPI (Python 3.12, uv) · ChromaDB (local persistent) · SQLite (plain `sqlit
 13. **Enterprise context layer** (`app/context/`): `ranking.py` (relevance x signals x
     lifecycle, drop superseded when the replacement is present), `guardrails.py` (input/context/
     output checks; monitor vs enforce), `governance.py` (access reason, lineage, `ai_audit`
-    record). Playground toggles per run (`RunConfig.ranking`, `.guardrails`); the Assistant runs
+    record), `cache.py` (permission-scoped answer cache). Ranking also applies a context budget
+    (`CONTEXT_BUDGET`). Playground toggles per run (`RunConfig.ranking`, `.guardrails`,
+    `.cache`; evals always disable the cache); the Assistant runs
     with `ENTERPRISE_RANKING` and `GUARDRAILS_ENABLED` (default on). Permissions are never a
     toggle. `ai_audit` is metadata-only, like `ai_requests`.
 14. Synthetic data is Markdown with YAML front matter in `data/seed/documents`; metadata in the

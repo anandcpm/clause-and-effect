@@ -26,7 +26,7 @@ const RUN_PRESETS: { label: string; cfg: Partial<RunConfig> }[] = [
   { label: "LLM only", cfg: { mode: "llm_only" } },
 ];
 
-const base: RunConfig = { mode: "rag", retrieval: "semantic", top_k: 5, threshold: null, temperature: null, model: null, system_prompt: null, ranking: "relevance", guardrails: false };
+const base: RunConfig = { mode: "rag", retrieval: "semantic", top_k: 5, threshold: null, temperature: null, model: null, system_prompt: null, ranking: "relevance", guardrails: false, cache: false };
 
 function CheckMark({ v }: { v: boolean | undefined }) {
   if (v === undefined) return <span className="text-zinc-300 dark:text-zinc-600" title="Not applicable"><Minus className="h-3.5 w-3.5" /></span>;

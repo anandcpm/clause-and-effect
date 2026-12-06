@@ -48,6 +48,12 @@ Shows what an enterprise Work AI platform adds on top of "a vector search + an L
   ranking" and quarantine lists. Evals: `current_source` and `guardrail` checks, 3 new questions.
 - ✅ The Assistant runs with enterprise ranking, input/context guardrails and audit records on
   (`ENTERPRISE_RANKING`, `GUARDRAILS_ENABLED`)
+- ✅ Cost control: context budget (passages under 75% of the best enterprise score are not
+  sent), permission-scoped answer cache (`app/context/cache.py`), no spend on blocked requests;
+  every B run reports tokens and dollars saved
+- ✅ Playground **A vs B demo** tab (default): A = LLM only / LLM + RAG, B = enterprise context
+  layer, five aligned benefit rows; the detailed controls moved to **Advanced lab**
+- ⬜ Answer cache for the Assistant (multi-turn context makes the key harder); shared Redis cache
 - ⬜ Output guardrails for the streamed Assistant (buffer, or check per sentence)
 - ⬜ Learned ranking signals (click-through, citations in helpful answers), trained PII/jailbreak
   classifiers, retention policies and audit export

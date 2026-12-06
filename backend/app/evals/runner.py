@@ -17,7 +17,7 @@ LLM-as-judge groundedness scoring is a planned extension (see ROADMAP.md).
 from __future__ import annotations
 
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from app.core.config import Settings
@@ -95,6 +95,7 @@ class EvalRunner:
     def run(self, cfg: RunConfig, label: str | None = None,
             question_ids: list[str] | None = None) -> dict:
         qs = [q for q in self.questions() if not question_ids or q["id"] in question_ids]
+        cfg = replace(cfg, cache=False)  # evals measure the pipeline, never cached answers
         results = []
         for q in qs:
             res = self.playground.run(q["question"], get_persona(q["persona"]), cfg, kind="eval")

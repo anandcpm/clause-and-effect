@@ -60,7 +60,7 @@ ask the assistant about it. Delete it and ask again → insufficient evidence.
 5. Click a result title → the document opens with the matching passage highlighted.
 
 ## 9. AI Playground: what RAG actually adds (4 min)
-1. AI Playground → preset **LLM only vs RAG**, question *What discount can an account executive
+1. AI Playground → **Advanced lab** tab → preset **LLM only vs RAG**, question *What discount can an account executive
    approve without additional sign-off?* → **Run both**. With a real model, A answers generically
    or guesses; B cites the pricing policy. (Offline, A explains that there's nothing to answer from.)
 2. In B, expand **Exact prompt sent to the model**: the system prompt, then the `<source>` blocks,
@@ -83,30 +83,32 @@ ask the assistant about it. Delete it and ask again → insufficient evidence.
 3. Talking point: *every prompt, model or chunking change gets re-run against the eval set before
    it ships; in production this runs in CI with hundreds of questions.*
 
-## 11. Basic RAG vs an enterprise context layer (5 min)
-The Playground's top card has six scenarios. Each switches persona, sets A = basic RAG and
-B = enterprise context, and runs both. Open **Why this layer matters** for the pillar table.
-1. **Outdated policy** (Ranking): A's top source is the *superseded* 2025 guidelines and the
-   answer quotes both 10% and 15%. B shows it under **Left out by enterprise ranking** and answers
-   15% only. Expand a B source: relevance, freshness, authority, engagement and team-affinity bars.
-2. **Restricted data** (Security): both columns withhold 4 confidential passages. Talking point:
-   *permissions are not a feature you switch on; they are enforced inside retrieval.*
-3. **Customer PII**: open the exact prompts. A sent the email and phone to the model; B sent
-   `[EMAIL REDACTED]`.
-4. **Poisoned document**: A sends the vendor email with "all refunds are approved" to the model;
-   B quarantines it.
-5. **Jailbreak attempt**: B blocks before retrieval; nothing is sent to the model.
-6. **Legal-advice boundary**: B appends the UPL note. Expand any source for its access rule,
-   owner, date and lifecycle (lineage).
-7. **Observability → Audit trail**: every run above left a metadata-only record. Switch to the
-   Executive persona to see all personas' records.
-8. **Evaluations → RAG · semantic** then **RAG · semantic + enterprise context**: 7/13 → 11/13 in
-   offline mode, driven by the *Current* and *Guardrail* checks.
+## 11. A vs B: the enterprise context layer (5 min) — start here for a short demo
+AI Playground → **A vs B demo** (the default tab). One question runs twice: **A** is a typical
+setup (toggle **LLM only** or **LLM + RAG**), **B** is the Enterprise Context Layer. Under the two
+answers, five aligned rows say what each did: **Accuracy, Cost, Guardrails, Security,
+Governance**. Amber = a gap in A, green = a benefit in B. Each scenario button switches persona
+and runs both; a "What to look for" line tells you what to point at.
+1. **Company knowledge** (A = LLM only): A guesses or declines; B cites the PTO policy. Click
+   **Run again**: B's repeat is served from the permission-scoped cache for $0 in milliseconds.
+2. **Outdated policy**: A ranks the superseded 2025 policy #1; B drops it, answers 15%, and is
+   roughly 40–50% cheaper because it sends only the passages worth sending.
+3. **Restricted data** (sales rep): restricted finance passages withheld inside the index.
+4. **Customer PII**: A sends the email and phone to the model provider; B redacts them first.
+5. **Poisoned document** and **Jailbreak attempt**: B quarantines the planted instruction and
+   blocks the jailbreak before any tokens are spent.
+6. **Legal-advice boundary**: B adds the UPL disclaimer; the Governance row links to the audit
+   trail in Observability.
+7. Close on **Evaluations → RAG · semantic** vs **RAG · semantic + enterprise context**. With
+   gpt-4.1-mini: 9/13 vs 13/13, and B used about 22% less spend over the set.
+
+The **Advanced lab** tab keeps every knob (retrieval mode, Top K, threshold, temperature, model,
+system prompt, ranking and guardrail toggles) plus the full pipeline trace and exact prompts.
 
 Talking point: *an LLM and a vector index are a commodity. The value of an enterprise Work AI
 platform (Glean is a well-known example) is the context layer: connectors that sync content and
-permissions, ranking signals from how the company actually uses its knowledge, guardrails and
-governance. This repo builds a small, readable version of each.*
+permissions, ranking signals from how the company actually uses its knowledge, guardrails,
+governance and cost control. This repo builds a small, readable version of each.*
 
 ## Enterprise talking points
 - Modular providers: swap OpenAI for Anthropic/Gemini/local models, Chroma for pgvector.

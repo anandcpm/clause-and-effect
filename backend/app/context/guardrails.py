@@ -94,8 +94,17 @@ def check_input(question: str, enforce: bool) -> tuple[str, list[Check], bool]:
     return (redacted if enforce else question), [pii, injection], inj and enforce
 
 
-def check_context(hits: list[VectorHit], enforce: bool) -> tuple[list[VectorHit], Check]:
-    bad = [h for h in hits if looks_like_injection(h.text)]
+def check_context(hits: list[VectorHit], enforce: bool,
+                  screened: list[VectorHit] | None = None
+                  ) -> tuple[list[VectorHit], Check, list[VectorHit]]:
+    """Screen retrieved passages for embedded AI instructions.
+
+    `hits` are the passages headed for the prompt; `screened` optionally adds other retrieved
+    candidates (e.g. what basic RAG would have sent), so a poisoned passage is reported even when
+    ranking already kept it out. Returns (hits to send, check, poisoned passages found).
+    """
+    pool = list({h.id: h for h in [*hits, *(screened or [])]}.values())
+    bad = [h for h in pool if looks_like_injection(h.text)]
     titles = ", ".join(dict.fromkeys(h.metadata.get("title", "") for h in bad))
     check = Check("context", "untrusted_content", "Untrusted passages", bool(bad),
                   ("quarantined" if enforce else "would quarantine") if bad else None,
@@ -103,7 +112,8 @@ def check_context(hits: list[VectorHit], enforce: bool) -> tuple[list[VectorHit]
                    f"instructions ({titles}) " + ("kept out of the prompt" if enforce else
                                                  "sent to the model, flagged only"))
                   if bad else "No embedded instructions in retrieved passages", enforce)
-    return ([h for h in hits if h not in bad] if enforce else hits), check
+    bad_ids = {h.id for h in bad}
+    return ([h for h in hits if h.id not in bad_ids] if enforce else hits), check, bad
 
 
 _SENT = re.compile(r"(?<=[.!?])\s+(?!\[)|\n+")  # keep a trailing "[n]" with its sentence
