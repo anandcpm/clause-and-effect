@@ -59,8 +59,8 @@ ask the assistant about it. Delete it and ask again → insufficient evidence.
    confidential finance documents disappear and an amber chip says how many matches were hidden.
 5. Click a result title → the document opens with the matching passage highlighted.
 
-## 9. AI Playground: what RAG actually adds (4 min)
-1. AI Playground → **Advanced lab** tab → preset **LLM only vs RAG**, question *What discount can an account executive
+## 9. Better Call AI (playground): what RAG actually adds (4 min)
+1. Better Call AI → **Advanced lab** tab → preset **LLM only vs RAG**, question *What discount can an account executive
    approve without additional sign-off?* → **Run both**. With a real model, A answers generically
    or guesses; B cites the pricing policy. (Offline, A explains that there's nothing to answer from.)
 2. In B, expand **Exact prompt sent to the model**: the system prompt, then the `<source>` blocks,
@@ -84,7 +84,7 @@ ask the assistant about it. Delete it and ask again → insufficient evidence.
    it ships; in production this runs in CI with hundreds of questions.*
 
 ## 11. A vs B: the enterprise context layer (5 min) — start here for a short demo
-AI Playground → **A vs B demo** (the default tab). One question runs twice: **A** is a typical
+Better Call AI → **A vs B demo** (the default tab). One question runs twice: **A** is a typical
 setup (toggle **LLM only** or **LLM + RAG**), **B** is the Enterprise Context Layer. Under the two
 answers, five aligned rows say what each did: **Accuracy, Cost, Guardrails, Security,
 Governance**. Amber = a gap in A, green = a benefit in B. Each scenario button switches persona

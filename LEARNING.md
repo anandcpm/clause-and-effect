@@ -9,7 +9,7 @@ Each section: **what it is · why it matters · how it works here · how enterpr
 - **Why:** The model has never seen BetterCallAI's discount policy or Q3 numbers. Without RAG it
   will either refuse or, worse, invent a plausible answer ("hallucinate").
 - **Here:** Ask "What discount can I approve?" — the answer cites the Sales Pricing policy [n].
-  In the AI Playground, use the **LLM only vs RAG** preset to see both answers side by side,
+  In Better Call AI (the AI Playground), use the **LLM only vs RAG** preset to see both answers side by side,
   and open **Exact prompt sent to the model** to see the context RAG adds.
 - **Enterprise:** Same idea, plus hybrid search, re-ranking, query rewriting, freshness signals.
 - **Tradeoff:** RAG answers are only as good as retrieval. Wrong chunks in → wrong answer out.

@@ -15,7 +15,7 @@ const NAV: { to: string; label: string; icon: typeof Home; live?: boolean; phase
   { to: "/knowledge", label: "Knowledge Hub", icon: BookOpen, live: true },
   { to: "/stories", label: "Customer Stories", icon: Trophy, live: true },
   { to: "/sources", label: "Data Sources", icon: Database, live: true },
-  { to: "/playground", label: "AI Playground", icon: FlaskConical, live: true },
+  { to: "/playground", label: "Better Call AI", icon: FlaskConical, live: true },
   { to: "/observability", label: "Observability", icon: BarChart3, live: true },
   { to: "/evals", label: "Evaluations", icon: ClipboardCheck, live: true },
 ];
