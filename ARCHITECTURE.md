@@ -118,7 +118,7 @@ flowchart LR
   G -- no --> NE[insufficient evidence<br/>LLM not called]
   G -- yes --> L2[LLM: build_messages]
   L & L2 & NE --> LOG[(ai_requests<br/>kind = playground / eval)]
-  ER --> SC[score: retrieval_hit · citation ·<br/>answer_contains · refusal · no_leak]
+  ER --> SC[score: retrieval_hit · citation ·<br/>answer_contains · refusal · no_leak ·<br/>current_source · guardrail]
   SC --> DB[(eval_runs)]
   LOG --> OBS[GET /metrics/overview → Observability page]
 ```
@@ -128,6 +128,28 @@ carry the whole trace: sources with scores and ranks, the exact prompt, usage, c
 Evals call the same `PlaygroundService.run`, so what you inspect in the Playground is exactly what
 the evals measure. Permission checks are identical to the Assistant's. `ai_requests` holds only
 metrics (never questions, answers or document text), which is why the dashboard can show it.
+
+## Enterprise context layer
+
+```mermaid
+flowchart LR
+  Q[question + persona] --> IG[input guardrails<br/>PII redaction · injection block]
+  IG -- blocked --> AUD
+  IG --> R[permission-aware retrieval<br/>Chroma where + can_access]
+  R -->|top_k × 3 candidates| RK[EnterpriseRanker<br/>relevance × signals × lifecycle]
+  RK --> SS[drop superseded<br/>if replacement present]
+  SS --> CG[context guardrail<br/>quarantine embedded instructions]
+  CG --> LLM[LLM]
+  LLM --> OG[output guardrails<br/>PII · grounding · UPL note]
+  OG --> AUD[(ai_audit<br/>metadata only)]
+```
+
+`app/context/` holds the three pieces: `ranking.py`, `guardrails.py` and `governance.py`. The
+Playground toggles ranking (`relevance` / `enterprise`) and guardrails (monitor / enforce) per run;
+permissions are never a toggle. The Assistant runs with both on (output guardrails excepted,
+because its answer is streamed). `ai_audit` stores which documents were used (and cited), how many
+were withheld, which guardrails acted and the outcome, never question or answer text. Executives
+see every record via `GET /api/audit`; other personas see their own.
 
 ## Permission model (simulated)
 
@@ -186,7 +208,7 @@ different security models, latencies and failure modes.
 
 | Store | Holds | Production equivalent |
 |---|---|---|
-| SQLite `clause_effect.db` | documents (+full text), FTS5 keyword index of chunks, conversations, messages, request metrics, feedback, views, eval runs | PostgreSQL (+ tsvector / OpenSearch) |
+| SQLite `clause_effect.db` | documents (+full text, lifecycle), FTS5 keyword index of chunks, conversations, messages, request metrics, feedback, views, eval runs, audit trail | PostgreSQL (+ tsvector / OpenSearch) |
 | ChromaDB `chroma/` | chunk text, vectors, filterable metadata; one collection per embedding model | pgvector, OpenSearch, Pinecone |
 | `uploads/` | original uploaded files | S3 / GCS / Azure Blob |
 

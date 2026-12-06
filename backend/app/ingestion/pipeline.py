@@ -15,6 +15,9 @@ from .extractors import extract_text
 
 log = logging.getLogger(__name__)
 
+# current = the authoritative version; superseded = kept for history but replaced; draft = unapproved
+LIFECYCLES = ("current", "superseded", "draft")
+
 
 def _title_from(text: str, filename: str) -> str:
     m = re.search(r"^#\s+(.+)$", text, re.M)
@@ -66,6 +69,8 @@ class IngestionPipeline:
             "content": text,
             "char_count": len(text),
             "is_seed": int(is_seed),
+            "lifecycle": meta.get("lifecycle") if meta.get("lifecycle") in LIFECYCLES else "current",
+            "superseded_by": meta.get("superseded_by"),
             "status": "pending",
         }
         return self.repo.insert_document(doc)

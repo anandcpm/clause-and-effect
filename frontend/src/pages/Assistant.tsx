@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { AlertTriangle, ArrowUp, Lock, MessageSquarePlus, Square, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowUp, Lock, MessageSquarePlus, ShieldAlert, Square, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnswerMarkdown } from "../components/AnswerMarkdown";
@@ -37,6 +37,11 @@ function AssistantMessage({ m, onFollowup }: { m: Message; onFollowup: (q: strin
         {!!meta.blocked_count && !m.streaming && (
           <div className="mt-2 flex items-center gap-2 text-xs text-zinc-500">
             <Lock className="h-3.5 w-3.5" />{meta.blocked_count} relevant passage{meta.blocked_count > 1 ? "s were" : " was"} withheld by access control for your role (simulated).
+          </div>
+        )}
+        {!!meta.quarantined && !m.streaming && (
+          <div className="mt-1 flex items-center gap-2 text-xs text-zinc-500">
+            <ShieldAlert className="h-3.5 w-3.5" />{meta.quarantined} passage{meta.quarantined > 1 ? "s" : ""} with embedded AI instructions kept out of the prompt by a guardrail.
           </div>
         )}
         {m.sources.length > 0 && (

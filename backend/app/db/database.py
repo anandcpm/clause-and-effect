@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS documents (
     chunk_count INTEGER DEFAULT 0,
     char_count INTEGER DEFAULT 0,
     is_seed INTEGER DEFAULT 0,
+    lifecycle TEXT DEFAULT 'current',
+    superseded_by TEXT,
     created_at TEXT NOT NULL,
     indexed_at TEXT
 );
@@ -107,6 +109,20 @@ CREATE TABLE IF NOT EXISTS eval_runs (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_requests_created ON ai_requests(created_at);
+-- Governance audit trail: one row per AI request. Metadata only: which documents were
+-- used, what access control withheld and what guardrails did. Never question/answer text.
+CREATE TABLE IF NOT EXISTS ai_audit (
+    id TEXT PRIMARY KEY,
+    persona TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    config TEXT,
+    documents TEXT,
+    withheld INTEGER DEFAULT 0,
+    guardrails TEXT,
+    outcome TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_audit_created ON ai_audit(created_at);
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id);
 CREATE INDEX IF NOT EXISTS idx_views_persona ON document_views(persona, viewed_at);
 """
@@ -122,11 +138,16 @@ class Database:
 
     @staticmethod
     def _migrate(c: sqlite3.Connection) -> None:
-        """Add columns introduced after a database was first created (Phase 3)."""
-        cols = {r[1] for r in c.execute("PRAGMA table_info(ai_requests)")}
-        for name, ddl in (("kind", "TEXT DEFAULT 'chat'"), ("retrieval_mode", "TEXT")):
-            if name not in cols:
-                c.execute(f"ALTER TABLE ai_requests ADD COLUMN {name} {ddl}")
+        """Add columns introduced after a database was first created."""
+        added = {
+            "ai_requests": (("kind", "TEXT DEFAULT 'chat'"), ("retrieval_mode", "TEXT")),
+            "documents": (("lifecycle", "TEXT DEFAULT 'current'"), ("superseded_by", "TEXT")),
+        }
+        for table, columns in added.items():
+            cols = {r[1] for r in c.execute(f"PRAGMA table_info({table})")}
+            for name, ddl in columns:
+                if name not in cols:
+                    c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:

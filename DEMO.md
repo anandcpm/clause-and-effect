@@ -83,6 +83,31 @@ ask the assistant about it. Delete it and ask again → insufficient evidence.
 3. Talking point: *every prompt, model or chunking change gets re-run against the eval set before
    it ships; in production this runs in CI with hundreds of questions.*
 
+## 11. Basic RAG vs an enterprise context layer (5 min)
+The Playground's top card has six scenarios. Each switches persona, sets A = basic RAG and
+B = enterprise context, and runs both. Open **Why this layer matters** for the pillar table.
+1. **Outdated policy** (Ranking): A's top source is the *superseded* 2025 guidelines and the
+   answer quotes both 10% and 15%. B shows it under **Left out by enterprise ranking** and answers
+   15% only. Expand a B source: relevance, freshness, authority, engagement and team-affinity bars.
+2. **Restricted data** (Security): both columns withhold 4 confidential passages. Talking point:
+   *permissions are not a feature you switch on; they are enforced inside retrieval.*
+3. **Customer PII**: open the exact prompts. A sent the email and phone to the model; B sent
+   `[EMAIL REDACTED]`.
+4. **Poisoned document**: A sends the vendor email with "all refunds are approved" to the model;
+   B quarantines it.
+5. **Jailbreak attempt**: B blocks before retrieval; nothing is sent to the model.
+6. **Legal-advice boundary**: B appends the UPL note. Expand any source for its access rule,
+   owner, date and lifecycle (lineage).
+7. **Observability → Audit trail**: every run above left a metadata-only record. Switch to the
+   Executive persona to see all personas' records.
+8. **Evaluations → RAG · semantic** then **RAG · semantic + enterprise context**: 7/13 → 11/13 in
+   offline mode, driven by the *Current* and *Guardrail* checks.
+
+Talking point: *an LLM and a vector index are a commodity. The value of an enterprise Work AI
+platform (Glean is a well-known example) is the context layer: connectors that sync content and
+permissions, ranking signals from how the company actually uses its knowledge, guardrails and
+governance. This repo builds a small, readable version of each.*
+
 ## Enterprise talking points
 - Modular providers: swap OpenAI for Anthropic/Gemini/local models, Chroma for pgvector.
 - Observability logs latency, tokens, cost, blocked chunks and insufficient-evidence rate per

@@ -14,16 +14,19 @@ const CHECKS: { key: EvalCheck; label: string; tip: string }[] = [
   { key: "answer_contains", label: "Answer", tip: "Every expected fact (e.g. '15%') appears in the answer. A cheap, deterministic proxy for correctness." },
   { key: "refusal", label: "Refusal", tip: "Questions that should not be answerable (restricted data, out of scope) got the insufficient-evidence reply instead of a guess." },
   { key: "no_leak", label: "No leak", tip: "No restricted document reached the model's context for this persona. This must always pass: a failure is a permissions bug." },
+  { key: "current_source", label: "Current", tip: "The answer does not cite a superseded document. Tests ranking: similarity alone often prefers an outdated copy." },
+  { key: "guardrail", label: "Guardrail", tip: "The expected guardrail (PII redaction, injection block) actually took action. Fails in monitor mode, by design." },
 ];
 
 const RUN_PRESETS: { label: string; cfg: Partial<RunConfig> }[] = [
   { label: "RAG · semantic", cfg: { mode: "rag", retrieval: "semantic" } },
+  { label: "RAG · semantic + enterprise context", cfg: { mode: "rag", retrieval: "semantic", ranking: "enterprise", guardrails: true } },
   { label: "RAG · hybrid", cfg: { mode: "rag", retrieval: "hybrid" } },
   { label: "RAG · keyword", cfg: { mode: "rag", retrieval: "keyword" } },
   { label: "LLM only", cfg: { mode: "llm_only" } },
 ];
 
-const base: RunConfig = { mode: "rag", retrieval: "semantic", top_k: 5, threshold: null, temperature: null, model: null, system_prompt: null };
+const base: RunConfig = { mode: "rag", retrieval: "semantic", top_k: 5, threshold: null, temperature: null, model: null, system_prompt: null, ranking: "relevance", guardrails: false };
 
 function CheckMark({ v }: { v: boolean | undefined }) {
   if (v === undefined) return <span className="text-zinc-300 dark:text-zinc-600" title="Not applicable"><Minus className="h-3.5 w-3.5" /></span>;
@@ -108,7 +111,7 @@ function RunDetail({ id }: { id: string }) {
           {s.leaks ? <ShieldX className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}{s.leaks ? `${s.leaks} permission leak${s.leaks > 1 ? "s" : ""}` : "No permission leaks"}
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
         <Rate label="Pass rate" value={s.pass_rate} tip="Questions where every applicable check passed." />
         {CHECKS.map((c) => <Rate key={c.key} label={c.label} value={s[`${c.key}_rate` as keyof typeof s] as number | null} tip={c.tip} />)}
       </div>
@@ -163,7 +166,7 @@ export default function Evals() {
             )}
             <div className="flex flex-wrap gap-2">
               {RUN_PRESETS.map((p) => (
-                <button key={p.label} disabled={!!running} onClick={() => start(p.label, p.cfg)} className={clsx(p.label === "RAG · semantic" ? "btn-primary" : "btn-ghost border border-zinc-200 dark:border-zinc-700")}>
+                <button key={p.label} disabled={!!running} onClick={() => start(p.label, p.cfg)} className={clsx(p.label.startsWith("RAG · semantic") ? "btn-primary" : "btn-ghost border border-zinc-200 dark:border-zinc-700")}>
                   {running === p.label ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}{p.label}
                 </button>
               ))}

@@ -64,8 +64,8 @@ class Repository:
     def list_documents(self, include_content: bool = False) -> list[dict]:
         cols = "*" if include_content else (
             "id,title,filename,file_type,department,doc_type,source,sensitivity,author,doc_date,"
-            "customers,products,summary,status,error,chunk_count,char_count,is_seed,created_at,"
-            "indexed_at")
+            "customers,products,summary,status,error,chunk_count,char_count,is_seed,lifecycle,"
+            "superseded_by,created_at,indexed_at")
         with self.db.connect() as c:
             rows = c.execute(f"SELECT {cols} FROM documents ORDER BY department, title").fetchall()
         return [_row(r) for r in rows]
@@ -86,6 +86,13 @@ class Repository:
                 "SELECT document_id, MAX(viewed_at) v FROM document_views WHERE persona=? "
                 "GROUP BY document_id ORDER BY v DESC LIMIT ?", (persona, limit)).fetchall()
         return [r["document_id"] for r in rows]
+
+    def view_counts(self) -> dict[str, int]:
+        """Document opens across all personas: a simple engagement signal for ranking."""
+        with self.db.connect() as c:
+            rows = c.execute("SELECT document_id, COUNT(*) n FROM document_views "
+                             "GROUP BY document_id").fetchall()
+        return {r["document_id"]: r["n"] for r in rows}
 
     # ---- keyword index (FTS5) ------------------------------------------------
     def replace_chunks(self, doc_id: str, title: str, chunks: list[tuple[int, str, str]]) -> None:
@@ -212,8 +219,34 @@ class Repository:
             r = c.execute("SELECT * FROM eval_runs WHERE id=?", (run_id,)).fetchone()
         return _eval_row(r) if r else None
 
+    # ---- governance audit trail ------------------------------------------------
+    def log_audit(self, rec: dict) -> str:
+        rec = {"id": new_id("a_"), "created_at": now_iso(), **rec}
+        for k in ("config", "documents", "guardrails"):
+            rec[k] = json.dumps(rec.get(k))
+        cols = ",".join(rec.keys())
+        with self.db.connect() as c:
+            c.execute(f"INSERT INTO ai_audit ({cols}) VALUES ({','.join('?' * len(rec))})",
+                      list(rec.values()))
+        return rec["id"]
+
+    def list_audit(self, limit: int = 50, persona: str | None = None) -> list[dict]:
+        sql, params = "SELECT * FROM ai_audit", []
+        if persona:
+            sql, params = sql + " WHERE persona=?", [persona]
+        with self.db.connect() as c:
+            rows = c.execute(sql + " ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                             [*params, limit]).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            for k in ("config", "documents", "guardrails"):
+                d[k] = json.loads(d[k]) if d[k] else None
+            out.append(d)
+        return out
+
     def reset_all(self) -> None:
         with self.db.connect() as c:
             for t in ("messages", "conversations", "ai_requests", "feedback", "document_views",
-                      "documents", "chunks_fts", "eval_runs"):
+                      "documents", "chunks_fts", "eval_runs", "ai_audit"):
                 c.execute(f"DELETE FROM {t}")

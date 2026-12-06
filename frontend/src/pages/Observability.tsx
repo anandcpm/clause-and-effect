@@ -1,9 +1,10 @@
 import clsx from "clsx";
-import { Activity, AlertTriangle, Coins, Gauge, Lock, ThumbsDown, ThumbsUp, Timer } from "lucide-react";
+import { Activity, AlertTriangle, Coins, Gauge, Lock, ScrollText, ThumbsDown, ThumbsUp, Timer } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Empty, PageHeader, Tip } from "../components/ui";
 import { api } from "../lib/api";
 import { pct } from "../lib/format";
+import { usePersona } from "../lib/persona";
 import type { MetricGroup, MetricsOverview } from "../lib/types";
 import { useAsync } from "../lib/useAsync";
 
@@ -86,6 +87,63 @@ function Breakdown({ title, rows, labels = {} }: { title: string; rows: MetricGr
   );
 }
 
+const OUTCOME: Record<string, string> = {
+  answered: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
+  insufficient_evidence: "bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300",
+  blocked: "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300",
+};
+
+function AuditTrail() {
+  const { persona } = usePersona();
+  const a = useAsync(() => api.audit(60), [persona]);
+  const recs = a.data?.records ?? [];
+  return (
+    <div className="card overflow-hidden">
+      <div className="flex flex-wrap items-end justify-between gap-2 px-5 pt-5">
+        <div>
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold"><ScrollText className="h-4 w-4 text-zinc-400" /><Tip text="Governance: one metadata-only record per AI request: which documents shaped the answer, how many were withheld by access control, and what guardrails did. Never the question or answer text.">Audit trail</Tip></h3>
+          <p className="mt-0.5 text-xs text-zinc-500">{a.data?.scope === "all" ? "Executive view: every persona's records (a stand-in for an auditor role)." : "Your own records only. Switch to the Executive persona to see everyone's."}</p>
+        </div>
+      </div>
+      {recs.length === 0 ? <p className="px-5 py-6 text-sm text-zinc-400">No audit records yet.</p> : (
+        <div className="max-h-96 overflow-auto">
+          <table className="mt-3 w-full text-xs">
+            <thead className="sticky top-0 bg-white dark:bg-zinc-900"><tr className="text-left text-[10px] uppercase tracking-wide text-zinc-400">
+              {["Time", "Persona", "Source", "Pipeline", "Documents used", "Withheld", "Guardrail actions", "Outcome"].map((h) => <th key={h} className="px-3 py-2 font-medium first:pl-5">{h}</th>)}
+            </tr></thead>
+            <tbody>
+              {recs.map((r) => (
+                <tr key={r.id} className="border-t border-zinc-100 align-top dark:border-zinc-800">
+                  <td className="whitespace-nowrap px-3 py-1.5 pl-5 tabular-nums text-zinc-500" title={r.id}>{new Date(r.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</td>
+                  <td className="px-3 py-1.5">{r.persona}</td>
+                  <td className="px-3 py-1.5">{KIND_LABEL[r.kind] ?? r.kind}</td>
+                  <td className="px-3 py-1.5 text-zinc-500">{r.config.mode === "rag" ? `${r.config.ranking === "enterprise" ? "enterprise" : "relevance"} · ${r.config.guardrails ? "enforce" : "monitor"}` : "LLM only"}</td>
+                  <td className="max-w-xs px-3 py-1.5">
+                    {r.documents.length ? r.documents.map((d) => (
+                      <div key={d.id} className="flex items-center gap-1 truncate" title={`${d.title} (${d.sensitivity})`}>
+                        <span className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", d.cited ? "bg-indigo-500" : "bg-zinc-300 dark:bg-zinc-600")} title={d.cited ? "cited" : "in context, not cited"} />
+                        <span className="truncate">{d.title}</span>
+                      </div>
+                    )) : <span className="text-zinc-400">none</span>}
+                  </td>
+                  <td className="px-3 py-1.5 tabular-nums">{r.withheld ? <span className="flex items-center gap-1"><Lock className="h-3 w-3 text-zinc-400" />{r.withheld}</span> : <span className="text-zinc-400">0</span>}</td>
+                  <td className="px-3 py-1.5">
+                    <div className="flex flex-wrap gap-1">
+                      {r.guardrails.length ? r.guardrails.map((g, i) => <span key={i} className={clsx("rounded px-1.5 py-0.5 text-[10px]", g.enforced ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300" : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800")}>{g.name}: {g.action}</span>) : <span className="text-zinc-400">none</span>}
+                    </div>
+                  </td>
+                  <td className="px-3 py-1.5"><span className={clsx("whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium", OUTCOME[r.outcome])}>{r.outcome.replace("_", " ")}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="px-5 py-3 text-[11px] text-zinc-400">Dot: <span className="inline-block h-1.5 w-1.5 rounded-full bg-indigo-500" /> cited in the answer, <span className="inline-block h-1.5 w-1.5 rounded-full bg-zinc-300 dark:bg-zinc-600" /> in context only. Policy: {recs[0]?.config.policy ?? "—"}.</p>
+    </div>
+  );
+}
+
 export default function Observability() {
   const [days, setDays] = useState(7);
   const m = useAsync(() => api.metricsOverview(days), [days]);
@@ -94,7 +152,7 @@ export default function Observability() {
   const split = t && (t.avg_retrieval_ms ?? 0) + (t.avg_llm_ms ?? 0);
   return (
     <div className="mx-auto max-w-7xl px-8 py-8">
-      <PageHeader title="Observability" subtitle="Every Assistant, Playground and Eval request logs tokens, cost, latency and retrieval stats. No questions, answers or document text are stored in these metrics."
+      <PageHeader title="Observability" subtitle="Every Assistant, Playground and Eval request logs tokens, cost, latency and retrieval stats, plus a governance audit record. No questions, answers or document text are stored."
         right={
           <div className="flex rounded-lg border border-zinc-200 p-0.5 dark:border-zinc-700">
             {[1, 7, 30].map((n) => <button key={n} onClick={() => setDays(n)} className={clsx("rounded-md px-3 py-1 text-sm", days === n ? "bg-indigo-600 text-white" : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800")}>{n === 1 ? "Today" : `${n} days`}</button>)}
@@ -166,6 +224,7 @@ export default function Observability() {
               </div>
             </div>
           </div>
+          <AuditTrail />
         </div>
       ))}
     </div>
