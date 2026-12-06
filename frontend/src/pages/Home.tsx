@@ -21,7 +21,7 @@ export default function Home() {
   const ask = (text: string) => text.trim() && nav(`/assistant?q=${encodeURIComponent(text.trim())}`);
 
   return (
-    <div className="mx-auto max-w-5xl px-8 py-12">
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
       <section className="relative mb-12 text-center">
         <div className="pointer-events-none absolute inset-x-0 -top-12 mx-auto h-56 max-w-xl rounded-full bg-gradient-to-r from-indigo-300/30 via-purple-300/30 to-fuchsia-300/20 blur-3xl dark:from-indigo-600/20 dark:via-purple-600/20" />
         <div className="relative">

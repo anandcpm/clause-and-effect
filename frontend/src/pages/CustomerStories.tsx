@@ -10,7 +10,7 @@ export default function CustomerStories() {
   const { open } = useDocDrawer();
   const stories = useAsync(api.stories, [persona]);
   return (
-    <div className="mx-auto max-w-6xl px-8 py-8">
+    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-8 sm:py-8">
       <PageHeader title="Customer Stories" subtitle="Success stories, case studies and sales wins (synthetic) — great raw material for proof points." />
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {stories.data?.map((d) => (

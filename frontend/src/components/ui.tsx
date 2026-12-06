@@ -5,10 +5,11 @@ import { SENSITIVITY_LABEL } from "../lib/format";
 
 export function Tip({ text, children }: { text: string; children?: ReactNode }) {
   return (
-    <span className="group relative inline-flex items-center gap-1">
+    // tabIndex: phones have no hover, so a tap focuses the icon and shows the tip.
+    <span className="group relative inline-flex items-center gap-1 outline-none" tabIndex={0}>
       {children}
       <Info className="h-3.5 w-3.5 cursor-help text-zinc-400" />
-      <span className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-64 -translate-x-1/2 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-normal leading-relaxed text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 dark:bg-zinc-700">
+      <span className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 hidden w-64 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-normal leading-relaxed text-white shadow-lg group-hover:block group-focus:block dark:bg-zinc-700">
         {text}
       </span>
     </span>

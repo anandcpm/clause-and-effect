@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { AlertTriangle, ArrowUp, Lock, MessageSquarePlus, ShieldAlert, Square, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowUp, History, Lock, MessageSquarePlus, ShieldAlert, Square, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnswerMarkdown } from "../components/AnswerMarkdown";
@@ -86,6 +86,7 @@ export default function Assistant() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false); // phones: history is a slide-in panel
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const convs = useAsync(api.conversations, [persona]);
@@ -131,19 +132,25 @@ export default function Assistant() {
 
   async function openConversation(c: Conversation) {
     const full = await api.conversation(c.id);
-    setConvId(c.id); setMessages(full.messages);
+    setConvId(c.id); setMessages(full.messages); setHistoryOpen(false);
   }
+  const newConversation = () => { setConvId(null); setMessages([]); setHistoryOpen(false); };
 
   return (
     <div className="flex h-full">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-zinc-200 dark:border-zinc-800 md:flex">
-        <div className="p-3"><button className="btn-ghost w-full justify-start border border-zinc-200 dark:border-zinc-700" onClick={() => { setConvId(null); setMessages([]); }}><MessageSquarePlus className="h-4 w-4" />New conversation</button></div>
+      {historyOpen && <div className="fixed inset-0 z-40 bg-zinc-900/40 md:hidden" onClick={() => setHistoryOpen(false)} />}
+      <aside className={clsx("w-64 shrink-0 flex-col border-r border-zinc-200 dark:border-zinc-800 md:flex",
+        historyOpen ? "fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] bg-white pt-[env(safe-area-inset-top)] shadow-xl md:static md:z-auto md:w-64 md:bg-transparent md:pt-0 md:shadow-none dark:bg-zinc-900 md:dark:bg-transparent" : "hidden")}>
+        <div className="flex items-center gap-2 p-3">
+          <button className="btn-ghost flex-1 justify-start border border-zinc-200 dark:border-zinc-700" onClick={newConversation}><MessageSquarePlus className="h-4 w-4" />New conversation</button>
+          <button className="btn-ghost !p-2 md:hidden" onClick={() => setHistoryOpen(false)} aria-label="Close history"><X className="h-5 w-5" /></button>
+        </div>
         <div className="px-4 pb-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400">History · {current?.title}</div>
         <div className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-4">
           {convs.data?.map((c) => (
             <div key={c.id} className={clsx("group flex items-center rounded-lg text-sm", c.id === convId ? "bg-zinc-100 dark:bg-zinc-800" : "hover:bg-zinc-50 dark:hover:bg-zinc-800/50")}>
               <button className="min-w-0 flex-1 truncate px-2.5 py-2 text-left" onClick={() => openConversation(c)}>{c.title}</button>
-              <button className="mr-1 hidden p-1 text-zinc-400 hover:text-rose-600 group-hover:block" title="Delete" onClick={async () => { await api.deleteConversation(c.id); if (c.id === convId) { setConvId(null); setMessages([]); } convs.reload(); }}><Trash2 className="h-3.5 w-3.5" /></button>
+              <button className="mr-1 p-1 text-zinc-400 hover:text-rose-600 md:hidden md:group-hover:block" title="Delete" onClick={async () => { await api.deleteConversation(c.id); if (c.id === convId) { setConvId(null); setMessages([]); } convs.reload(); }}><Trash2 className="h-3.5 w-3.5" /></button>
             </div>
           ))}
           {!convs.data?.length && <p className="px-2.5 py-2 text-xs text-zinc-400">No conversations yet.</p>}
@@ -151,10 +158,15 @@ export default function Assistant() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-center gap-2 border-b border-zinc-200 px-3 py-2 md:hidden dark:border-zinc-800">
+          <button className="btn-ghost !px-2 !py-1.5" onClick={() => setHistoryOpen(true)}><History className="h-4 w-4" />History</button>
+          <div className="flex-1" />
+          <button className="btn-ghost !px-2 !py-1.5" onClick={newConversation} disabled={!messages.length}><MessageSquarePlus className="h-4 w-4" />New</button>
+        </div>
         <div className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-3xl space-y-8 px-6 py-8">
+          <div className="mx-auto max-w-3xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
             {messages.length === 0 && (
-              <div className="pt-16 text-center">
+              <div className="pt-4 text-center sm:pt-16">
                 <div className="mb-4 flex justify-center"><LogoMark size={44} /></div>
                 <h2 className="text-xl font-semibold">Ask Clause & Effect</h2>
                 <p className="mt-1 text-sm text-zinc-500">Answers are grounded in documents your role can access, with citations.</p>
@@ -169,11 +181,11 @@ export default function Assistant() {
             <div ref={bottomRef} />
           </div>
         </div>
-        <div className="border-t border-zinc-200 p-4 dark:border-zinc-800">
+        <div className="border-t border-zinc-200 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 dark:border-zinc-800">
           <form className="mx-auto flex max-w-3xl items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(input); }}>
             <textarea rows={1} value={input} onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
-              placeholder={`Ask as ${current?.title ?? "…"} — Enter to send, Shift+Enter for a new line`} className="input max-h-40 min-h-[44px] resize-none !rounded-xl !py-3" />
+              placeholder={`Ask as ${current?.title ?? "…"}`} className="input max-h-40 min-h-[44px] resize-none !rounded-xl !py-3" />
             {busy
               ? <button type="button" onClick={() => abortRef.current?.abort()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-zinc-200 dark:bg-zinc-700" title="Stop"><Square className="h-4 w-4" /></button>
               : <button className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-40" disabled={!input.trim()}><ArrowUp className="h-5 w-5" /></button>}
