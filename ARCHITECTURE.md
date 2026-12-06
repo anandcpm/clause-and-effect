@@ -29,7 +29,9 @@ flowchart LR
   RAG --> REPO
 ```
 
-API keys exist only in the backend. In dev, Vite proxies `/api` to FastAPI; in Docker, nginx does.
+API keys exist only in the backend. In dev, Vite proxies `/api` to FastAPI; in Docker (QA and PROD), FastAPI serves the built frontend itself.
+
+New to the project? Start with the picture-first tour in [ARCHITECTURE-OVERVIEW.md](ARCHITECTURE-OVERVIEW.md).
 
 ## Ingestion flow (steps 1–5)
 
