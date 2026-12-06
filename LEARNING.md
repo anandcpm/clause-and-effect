@@ -114,11 +114,13 @@ under a second, even if the full answer takes several.
 - **What:** A fixed set of questions with known-good outcomes, replayed through the pipeline and
   scored automatically, so a change (new model, chunk size, Top K, prompt) can be judged with
   numbers instead of vibes.
-- **Here:** `data/eval/questions.json` holds 10 questions, each run as a specific persona. The
-  Evaluations page scores five checks: *retrieval hit* (the right document was found),
+- **Here:** `data/eval/questions.json` holds 13 questions, each run as a specific persona. The
+  Evaluations page scores seven checks: *retrieval hit* (the right document was found),
   *citation* (the answer cites it), *answer contains* (expected facts like "15%" appear),
   *refusal* (unanswerable questions get "not enough information"), and *no leak* (no restricted
-  document reached the model). Run **RAG · semantic** and **LLM only** to see what retrieval adds.
+  document reached the model), plus *current* (no superseded document cited) and *guardrail*
+  (the expected guardrail acted; see §14). Run **RAG · semantic** and **LLM only** to see what
+  retrieval adds.
 - **Things to notice:** keyword retrieval has no similarity threshold, so it almost always finds
   *something* and rarely refuses; that's why its refusal rate is lower. In offline mode the
   "answer" check is weak because the mock only quotes sentences; with a real model it measures
@@ -128,4 +130,30 @@ under a second, even if the full answer takes several.
   quality, and permission-leak suites run for every role.
 - **Tradeoff:** string checks are cheap and deterministic but brittle ("$48.2M" vs "48.2
   million"); LLM judges are flexible but cost money and can themselves be wrong.
+
+## 14. The enterprise context layer (ranking, guardrails, governance)
+- **What:** Everything between "the vector index found some passages" and "an answer you can
+  trust": which passage is current and authoritative, what must never reach the model, and a
+  record of what happened. This is what enterprise Work AI platforms (Glean is a well-known
+  example) sell on top of commodity LLMs and indexes.
+- **Ranking:** similarity can't tell a 2025 policy from its 2026 replacement; both match the
+  wording. `app/context/ranking.py` multiplies relevance by a boost from freshness (half-life 180
+  days), authority (policy > FAQ > meeting notes), engagement (views) and team affinity, then by a
+  lifecycle factor (superseded × 0.15), and drops superseded passages when the current version
+  was also found. Relevance stays dominant so signals reorder close calls, not off-topic text.
+- **Guardrails:** `app/context/guardrails.py` runs in three places. *Input*: redact PII before
+  it is embedded, logged or sent; block instruction-override attempts. *Context*: quarantine
+  retrieved passages that contain instructions to an AI (prompt injection via documents).
+  *Output*: redact personal contact details, measure grounding (share of sentences with a
+  citation), and add BetterCallAI's UPL disclaimer to legal-judgement questions. Monitor mode
+  runs the same checks without acting, which is how teams roll guardrails out safely.
+- **Governance:** each source carries its *access rule*, owner, date and lifecycle (lineage), and
+  every request writes a metadata-only `ai_audit` row: documents used and cited, count withheld,
+  guardrail actions, outcome. Auditors (executives here) see all records; users see their own.
+- **Enterprise:** signals come from a knowledge graph of people, activity and content across
+  every connected app; PII and jailbreak detection use trained classifiers; audit logs feed a
+  SIEM with retention policies. The shape of the pipeline is the same as here.
+- **Tradeoff:** every signal is a hand-tuned weight that can be wrong for some query (a
+  six-month-old architecture doc may be more correct than last week's meeting notes). Evals with
+  stale-document and guardrail probes are how you tell whether a weight change helped.
 

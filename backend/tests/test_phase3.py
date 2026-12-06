@@ -139,14 +139,14 @@ def test_eval_run_end_to_end(client):
     r = client.post("/api/evals/runs", json={"retrieval": "semantic"})
     assert r.status_code == 201
     run = r.json()
-    assert run["total"] == len(client.get("/api/evals/questions").json()) == 10
+    assert run["total"] == len(client.get("/api/evals/questions").json()) == 13
     assert run["summary"]["leaks"] == 0  # permissions must hold in every eval run
     assert run["summary"]["retrieval_hit_rate"] >= 0.8
     assert run["label"] == "RAG · semantic"
     listed = client.get("/api/evals/runs").json()
     assert listed[0]["id"] == run["id"] and "results" not in listed[0]
     detail = client.get(f"/api/evals/runs/{run['id']}").json()
-    assert len(detail["results"]) == 10 and detail["summary"] == run["summary"]
+    assert len(detail["results"]) == 13 and detail["summary"] == run["summary"]
     assert client.get("/api/evals/runs/nope").status_code == 404
 
 

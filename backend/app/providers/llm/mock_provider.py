@@ -33,6 +33,16 @@ LLM_ONLY_NOTE = (
 )
 
 
+def _table_row(line: str) -> str:
+    """Turn a Markdown table row into a sentence ("Up to 15%: Account Executive"), so facts
+    that live in tables can be quoted. Rows without a digit (headers, |---| separators) are left
+    for the filter below, which skips them."""
+    cells = [c.strip() for c in line.strip().strip("|").split("|")]
+    if line.count("|") < 2 or not any(ch.isdigit() for ch in line):
+        return line
+    return ": ".join(c for c in cells if c) + "."
+
+
 def _terms(text: str) -> set[str]:
     return {w for w in _WORD_RE.findall(text.lower()) if w not in _STOP and len(w) > 2}
 
@@ -61,6 +71,7 @@ class MockProvider(LLMProvider):
         scored: list[tuple[float, int, str]] = []
         for sid, title, body in sources:
             for sent in re.split(r"(?<=[.!?])\s+|\n+", body):
+                sent = _table_row(sent)
                 sent = re.sub(r"\*\*|__|`", "", sent).strip(" -*#>\t")
                 if (len(sent) < 30 or sent.lower().startswith("synthetic data")
                         or sent.count("|") >= 2 or sent.rstrip(".") == title

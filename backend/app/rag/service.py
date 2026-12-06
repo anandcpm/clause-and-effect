@@ -10,6 +10,9 @@ import time
 from dataclasses import dataclass
 from typing import Iterator
 
+from app.context import guardrails
+from app.context.governance import audit_record
+from app.context.ranking import EnterpriseRanker, drop_superseded
 from app.core.config import Settings
 from app.db.repository import Repository
 from app.observability.pricing import cost_usd
@@ -50,12 +53,17 @@ def source_payload(n: int, h: VectorHit) -> dict:
 
 
 class ChatService:
+    """The Assistant runs with the enterprise context layer on: enterprise ranking, input and
+    context guardrails, and an audit record per answer (see app/context). Output guardrails
+    are Playground-only because the answer is streamed token by token."""
+
     def __init__(self, settings: Settings, repo: Repository, retriever: Retriever,
-                 llm: LLMProvider):
+                 llm: LLMProvider, ranker: EnterpriseRanker | None = None):
         self.s = settings
         self.repo = repo
         self.retriever = retriever
         self.llm = llm
+        self.ranker = ranker or EnterpriseRanker(repo)
 
     def _history(self, conv_id: str) -> list[ChatMessage]:
         msgs = self.repo.list_messages(conv_id)[-(self.s.history_turns * 2):]
@@ -83,22 +91,41 @@ class ChatService:
         if not conv or conv["persona"] != persona.id:
             conv = self.repo.create_conversation(persona.id, question)
         history = self._history(conv["id"])
+        # Input guardrails: PII is redacted before it is stored, embedded or sent anywhere.
+        question, checks, blocked = guardrails.check_input(question, self.s.guardrails_enabled)
         user_msg = self.repo.add_message(conv["id"], "user", question)
         yield Event("conversation", {"conversation_id": conv["id"], "title": conv["title"],
                                      "user_message_id": user_msg["id"]})
 
-        # Retrieve (permission-filtered) ------------------------------------------
-        r = self.retriever.retrieve(question, persona, self.s.top_k, self.s.similarity_threshold)
+        # Retrieve (permission-filtered), rank with enterprise signals, screen the context --
+        k = self.s.top_k * 3 if self.s.enterprise_ranking else self.s.top_k
+        r = self.retriever.retrieve(question, persona, k, self.s.similarity_threshold)
+        if blocked:
+            r.hits, r.blocked_count = [], 0
+        elif self.s.enterprise_ranking:
+            docs = self.ranker.doc_info()
+            ranked = self.ranker.rerank(r.hits, [h.similarity for h in r.hits], persona, docs)
+            ranked, _ = drop_superseded(ranked, docs)
+            r.hits = [x.hit for x in ranked[: self.s.top_k]]
+        before = len(r.hits)
+        r.hits, ctx_check = guardrails.check_context(r.hits, self.s.guardrails_enabled)
+        checks.append(ctx_check)
+        quarantined = before - len(r.hits)
         sources = [source_payload(i, h) for i, h in enumerate(r.hits, start=1)]
         yield Event("retrieval", {
             "sources": sources, "blocked_count": r.blocked_count, "threshold": r.threshold,
             "below_threshold": len(r.below_threshold), "retrieval_ms": r.latency_ms,
+            "quarantined": quarantined,
         })
 
         # Generate -------------------------------------------------------------
         t_llm = time.perf_counter()
         result = StreamResult()
-        if r.hits:
+        if blocked:
+            answer = guardrails.BLOCKED_ANSWER
+            for word in answer.split(" "):
+                yield Event("token", {"text": word + " "})
+        elif r.hits:
             messages = build_messages(question, r.hits, history)
             for delta in self.llm.stream_chat(messages, temperature=self.s.llm_temperature,
                                               result=result):
@@ -110,16 +137,18 @@ class ChatService:
                 yield Event("token", {"text": word + " "})
         llm_ms = round((time.perf_counter() - t_llm) * 1000, 1)
 
-        insufficient = (not r.hits) or INSUFFICIENT_PHRASE.lower() in answer.lower()
+        insufficient = not blocked and ((not r.hits) or
+                                        INSUFFICIENT_PHRASE.lower() in answer.lower())
         for n in cited_numbers(answer, len(sources)):
             sources[n - 1]["cited"] = True
-        followups = [] if insufficient else self._followups(question, answer, sources)
+        followups = [] if insufficient or blocked else self._followups(question, answer, sources)
 
         u = result.usage
         cost = self._cost(u.prompt_tokens, u.completion_tokens, r.embedding_tokens)
         meta = {
             "insufficient_evidence": insufficient, "followups": followups,
             "blocked_count": r.blocked_count, "persona": persona.id,
+            "quarantined": quarantined, "guardrail_blocked": blocked,
             "llm_provider": self.llm.name, "llm_model": self.llm.model,
             "usage": {"prompt_tokens": u.prompt_tokens, "completion_tokens": u.completion_tokens,
                       "embedding_tokens": r.embedding_tokens, "estimated": u.estimated},
@@ -140,6 +169,14 @@ class ChatService:
             "insufficient_evidence": int(insufficient),
             "kind": "chat", "retrieval_mode": "semantic",
         })
+        self.repo.log_audit(audit_record(
+            persona=persona, kind="chat", sources=sources, withheld=r.blocked_count,
+            checks=[c.as_dict() for c in checks],
+            outcome="blocked" if blocked else "insufficient_evidence" if insufficient
+            else "answered",
+            config={"mode": "rag", "retrieval": "semantic",
+                    "ranking": "enterprise" if self.s.enterprise_ranking else "relevance",
+                    "guardrails": self.s.guardrails_enabled, "model": self.llm.model}))
         if self.s.log_sensitive_content:
             log.info("Q: %s | A: %s", question, answer[:200])
         log.info("chat persona=%s chunks=%d blocked=%d insufficient=%s total_ms=%s",

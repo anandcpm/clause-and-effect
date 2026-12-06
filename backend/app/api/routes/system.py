@@ -105,6 +105,15 @@ def metrics_overview(days: int = Query(7, ge=1, le=90), c: Container = Depends(g
     return overview(c.repo, days)
 
 
+@router.get("/audit")
+def audit(limit: int = Query(50, ge=1, le=200), persona: Persona = Depends(current_persona),
+          c: Container = Depends(get_container)):
+    """Governance audit trail (metadata only). Executives see every persona's records,
+    everyone else only their own: a simulated stand-in for an auditor role."""
+    scope = None if persona.can_view_confidential else persona.id
+    return {"scope": "all" if scope is None else "own", "records": c.repo.list_audit(limit, scope)}
+
+
 @router.get("/metrics/summary")
 def metrics(c: Container = Depends(get_container)):
     return c.repo.metrics_summary()

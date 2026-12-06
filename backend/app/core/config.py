@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     top_k: int = 5
     similarity_threshold: float | None = None
     history_turns: int = 4
+    # Enterprise context layer for the Assistant (the Playground lets you toggle both per run)
+    enterprise_ranking: bool = True
+    guardrails_enabled: bool = True
 
     # Storage
     data_dir: Path = Path("data/runtime")

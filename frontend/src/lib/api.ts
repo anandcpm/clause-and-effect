@@ -1,4 +1,4 @@
-import type { ChunkPreview, Conversation, DocumentMeta, EvalQuestion, EvalRun, Health, Message, MetricsOverview, Persona, PlaygroundDefaults, PlaygroundResult, RunConfig, SearchMode, SearchResponse } from "./types";
+import type { AuditRecord, ChunkPreview, Conversation, DocumentMeta, EvalQuestion, EvalRun, Health, Message, MetricsOverview, Persona, PlaygroundDefaults, PlaygroundResult, RunConfig, SearchMode, SearchResponse } from "./types";
 
 let currentPersona = localStorage.getItem("persona") || "executive";
 export const setApiPersona = (id: string) => { currentPersona = id; };
@@ -40,6 +40,7 @@ export const api = {
     Object.entries(filters).forEach(([k, v]) => v && params.set(k, v));
     return req<SearchResponse>(`/search?${params}`);
   },
+  audit: (limit = 50) => req<{ scope: "all" | "own"; records: AuditRecord[] }>(`/audit?limit=${limit}`),
   metricsOverview: (days: number) => req<MetricsOverview>(`/metrics/overview?days=${days}`),
   playgroundConfig: () => req<PlaygroundDefaults>("/playground/config"),
   playgroundRun: (question: string, cfg: RunConfig) => post<PlaygroundResult>("/playground/run", { question, ...cfg }),

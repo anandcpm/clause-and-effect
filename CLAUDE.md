@@ -42,8 +42,15 @@ FastAPI (Python 3.12, uv) · ChromaDB (local persistent) · SQLite (plain `sqlit
     `kind` = chat / playground / eval. `observability/metrics.py` aggregates it; cost uses
     `observability/pricing.py` (the configured model uses the `LLM_PRICE_*` settings). Never add
     question, answer or document text to `ai_requests`.
-13. Synthetic data is Markdown with YAML front matter in `data/seed/documents`; metadata in the
-    front matter (department, doc_type, sensitivity, source, customers, products) flows into
+13. **Enterprise context layer** (`app/context/`): `ranking.py` (relevance x signals x
+    lifecycle, drop superseded when the replacement is present), `guardrails.py` (input/context/
+    output checks; monitor vs enforce), `governance.py` (access reason, lineage, `ai_audit`
+    record). Playground toggles per run (`RunConfig.ranking`, `.guardrails`); the Assistant runs
+    with `ENTERPRISE_RANKING` and `GUARDRAILS_ENABLED` (default on). Permissions are never a
+    toggle. `ai_audit` is metadata-only, like `ai_requests`.
+14. Synthetic data is Markdown with YAML front matter in `data/seed/documents`; metadata in the
+    front matter (department, doc_type, sensitivity, source, customers, products, lifecycle,
+    superseded_by) flows into
     SQLite and Chroma metadata.
 
 ## Conventions
@@ -59,4 +66,5 @@ FastAPI (Python 3.12, uv) · ChromaDB (local persistent) · SQLite (plain `sqlit
 
 ## Phase status
 Phases 1–3 complete (assistant, ingestion, Knowledge Hub, personas, Enterprise Search, AI
-Playground, Observability, Evaluations). Next: Phase 4 — connectors, MCP, GraphRAG, agents.
+Playground, Observability, Evaluations) plus the enterprise context layer (ranking signals,
+guardrails, governance/audit). Next: Phase 4 — connectors, MCP, GraphRAG, agents.

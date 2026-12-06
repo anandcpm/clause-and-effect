@@ -16,14 +16,15 @@ architecture and to **demo** it in solutions-engineering conversations.
 | "Insufficient evidence" detection (threshold gate + grounded prompt) | ✅ |
 | Ingestion: PDF, DOCX, Markdown, TXT → chunks → embeddings → ChromaDB | ✅ |
 | Knowledge Hub: browse, upload, re-index, delete, status, chunk counts | ✅ |
-| 44 synthetic documents across 8 departments + entity graph for GraphRAG | ✅ |
+| 45 synthetic documents (one deliberately superseded) across 8 departments + entity graph for GraphRAG | ✅ |
 | Demo personas with backend-enforced document permissions | ✅ |
 | Enterprise Search: keyword (BM25), semantic, hybrid (RRF), side-by-side compare, filters, highlighted excerpts | ✅ |
 | Home, Customer Stories, Data Sources, light/dark mode | ✅ |
 | Offline demo mode (no API key needed) | ✅ |
 | AI Playground: two pipelines side by side (LLM only vs RAG, semantic/keyword/hybrid), live knobs, exact prompt, tokens, cost, latency; chunking lab | ✅ |
 | Observability: requests, cost, p50/p95 latency, tokens, refusal and access-control rates, breakdowns, recent requests | ✅ |
-| Evaluations: 10-question set scored on retrieval, citations, answers, refusals and permission leaks; run history | ✅ |
+| Evaluations: 13-question set scored on retrieval, citations, answers, refusals, permission leaks, stale sources and guardrails; run history | ✅ |
+| Enterprise context layer: signal-based ranking (freshness, authority, lifecycle, engagement, team), guardrails (PII, prompt injection, poisoned passages, grounding, legal-advice disclaimer), per-source lineage and a metadata-only audit trail; Playground scenarios compare it with basic RAG | ✅ |
 | Connectors, MCP, agents, GraphRAG | 🔜 Phase 4 (see ROADMAP.md) |
 
 ## Quick start (macOS)

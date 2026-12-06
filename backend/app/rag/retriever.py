@@ -20,6 +20,7 @@ class RetrievalResult:
     embedding_tokens: int = 0
     query_embedding_dims: int = 0
     notes: list[str] = field(default_factory=list)
+    blocked_by_sensitivity: dict[str, int] = field(default_factory=dict)
 
 
 class Retriever:
@@ -43,13 +44,18 @@ class Retriever:
         # Transparency: how many *relevant* chunks did access control hide? Only a count is
         # kept; restricted text is discarded here and never reaches the LLM or the client.
         blocked = 0
+        by_level: dict[str, int] = {}
         if vector_filter(persona) is not None:
             unrestricted = self.store.query(q_vec, top_k)
-            blocked = sum(1 for h in unrestricted
-                          if h.similarity >= threshold and not can_access(persona, h.metadata))
+            for h in unrestricted:
+                if h.similarity >= threshold and not can_access(persona, h.metadata):
+                    blocked += 1
+                    level = h.metadata.get("sensitivity", "department")
+                    by_level[level] = by_level.get(level, 0) + 1
 
         return RetrievalResult(
             hits=hits, below_threshold=weak, blocked_count=blocked, threshold=threshold,
             latency_ms=round((time.perf_counter() - t0) * 1000, 1),
             embedding_tokens=emb_tokens, query_embedding_dims=len(q_vec),
+            blocked_by_sensitivity=by_level,
         )

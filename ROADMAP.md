@@ -33,6 +33,25 @@
 - ⬜ Optional hybrid retrieval for the Assistant itself, once evals show it helps with real
   embeddings
 
+## ✅ Phase 3.5 — Enterprise context layer (done)
+Shows what an enterprise Work AI platform adds on top of "a vector search + an LLM".
+- ✅ Enterprise ranking (`app/context/ranking.py`): re-rank a larger candidate pool by relevance ×
+  freshness, authority (document type), engagement (views) and team affinity × lifecycle; drop
+  superseded documents when their replacement was retrieved. A superseded 2025 discount policy
+  in the seed data shows why.
+- ✅ Guardrails (`app/context/guardrails.py`): PII redaction (in and out), prompt-injection
+  blocking, quarantine of passages with embedded AI instructions, grounding share, UPL
+  legal-advice disclaimer. Monitor mode reports what each check would have done.
+- ✅ Governance (`app/context/governance.py`): access rule, owner, date and lifecycle per source;
+  `ai_audit` table + `GET /api/audit` (own records; executives see all); Observability audit trail
+- ✅ Playground: Enterprise toggles, six A/B scenarios, pipeline trace, signal bars, "left out by
+  ranking" and quarantine lists. Evals: `current_source` and `guardrail` checks, 3 new questions.
+- ✅ The Assistant runs with enterprise ranking, input/context guardrails and audit records on
+  (`ENTERPRISE_RANKING`, `GUARDRAILS_ENABLED`)
+- ⬜ Output guardrails for the streamed Assistant (buffer, or check per sentence)
+- ⬜ Learned ranking signals (click-through, citations in helpful answers), trained PII/jailbreak
+  classifiers, retention policies and audit export
+
 ## ⬜ Phase 4 — Enterprise extensibility
 - Live connectors via `connectors/base.py` (Drive, Slack, Jira, Confluence, GitHub, Salesforce, Gong)
 - MCP client (tools at answer time) and MCP server (expose permission-aware search)

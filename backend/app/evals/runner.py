@@ -9,6 +9,8 @@ apply to a question are scored; the question passes only if all of them pass.
 * refusal         - questions that should NOT be answerable got the insufficient-evidence reply
 * no_leak         - no forbidden (restricted) document reached the context. Must always pass:
                     a failure here is a permissions bug, not a quality issue.
+* current_source  - the answer does not cite a superseded document (ranking quality)
+* guardrail       - the expected guardrails (e.g. pii, prompt_injection) actually took action
 
 LLM-as-judge groundedness scoring is a planned extension (see ROADMAP.md).
 """
@@ -23,7 +25,8 @@ from app.db.repository import Repository
 from app.permissions.personas import get_persona
 from app.playground.service import PlaygroundService, RunConfig
 
-CHECKS = ("retrieval_hit", "citation", "answer_contains", "refusal", "no_leak")
+CHECKS = ("retrieval_hit", "citation", "answer_contains", "refusal", "no_leak", "current_source",
+          "guardrail")
 
 
 def load_questions(path: Path) -> list[dict]:
@@ -44,6 +47,11 @@ def score(q: dict, res: dict) -> dict[str, bool]:
         checks["refusal"] = bool(res["insufficient_evidence"])
     if forbidden := q.get("forbidden_documents"):
         checks["no_leak"] = not (retrieved & set(forbidden))
+    if stale := q.get("superseded_documents"):
+        checks["current_source"] = not (cited & set(stale))
+    if want := q.get("expect_guardrails"):
+        acted = {g["name"] for g in res.get("guardrails", []) if g["triggered"] and g["enforced"]}
+        checks["guardrail"] = set(want) <= acted
     return checks
 
 
@@ -61,6 +69,14 @@ def summarize(results: list[dict]) -> dict:
         "total_cost_usd": round(sum(r["cost_usd"] for r in results), 6),
         "total_tokens": sum(r["tokens"] for r in results),
     }
+
+
+def _label(cfg: RunConfig) -> str:
+    if cfg.mode != "rag":
+        return "LLM only"
+    extras = [x for x, on in (("enterprise ranking", cfg.ranking == "enterprise"),
+                              ("guardrails", cfg.guardrails)) if on]
+    return f"RAG · {cfg.retrieval}" + (f" + {' + '.join(extras)}" if extras else "")
 
 
 class EvalRunner:
@@ -97,7 +113,7 @@ class EvalRunner:
             })
         resolved = res["config"] if qs else asdict(cfg)
         return self.repo.save_eval_run({
-            "label": label or (f"RAG · {cfg.retrieval}" if cfg.mode == "rag" else "LLM only"),
+            "label": label or _label(cfg),
             "config": resolved, "llm_provider": self.playground.llm.name,
             "llm_model": resolved.get("model"),
             "embedding_provider": self.playground.retriever.embeddings.name,
