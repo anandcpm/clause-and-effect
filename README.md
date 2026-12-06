@@ -8,7 +8,7 @@ architecture and to **demo** it in solutions-engineering conversations.
 
 > All company data is synthetic. Access control is simulated, not production authentication.
 
-## What works today (Phase 1 + early Phase 2)
+## What works today (Phases 1 and 2)
 
 | Feature | Status |
 |---|---|
@@ -17,10 +17,11 @@ architecture and to **demo** it in solutions-engineering conversations.
 | Ingestion: PDF, DOCX, Markdown, TXT → chunks → embeddings → ChromaDB | ✅ |
 | Knowledge Hub: browse, upload, re-index, delete, status, chunk counts | ✅ |
 | 44 synthetic documents across 8 departments + entity graph for GraphRAG | ✅ |
-| Demo personas with backend-enforced document permissions | ✅ (preview of Phase 2) |
+| Demo personas with backend-enforced document permissions | ✅ |
+| Enterprise Search: keyword (BM25), semantic, hybrid (RRF), side-by-side compare, filters, highlighted excerpts | ✅ |
 | Home, Customer Stories, Data Sources, light/dark mode | ✅ |
 | Offline demo mode (no API key needed) | ✅ |
-| Enterprise Search, AI Playground, Observability, Evals | 🔜 Phase 2–3 (see ROADMAP.md) |
+| AI Playground, Observability, Evals | 🔜 Phase 3 (see ROADMAP.md) |
 
 ## Quick start (macOS)
 
@@ -66,6 +67,7 @@ backend/app/
   providers/     llm/ embeddings/ vectorstore/ — swappable interfaces + implementations
   ingestion/     extract → chunk → embed → store
   rag/           retriever (permission-filtered), prompts, chat service (SSE)
+  search/        enterprise search: keyword (FTS5/BM25), semantic, hybrid (RRF)
   permissions/   simulated personas + access policy
   db/            SQLite repository (documents, conversations, metrics)
   api/routes/    REST + streaming endpoints

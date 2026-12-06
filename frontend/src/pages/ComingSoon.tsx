@@ -4,11 +4,6 @@ import { api } from "../lib/api";
 import { useAsync } from "../lib/useAsync";
 
 const PAGES = {
-  search: {
-    title: "Enterprise Search", phase: 2,
-    what: "Search company knowledge directly — without generating an answer — using keyword (BM25), semantic (vector) and hybrid ranking, filtered by department, document type and source.",
-    bullets: ["Keyword vs semantic vs hybrid results side by side", "Highlighted excerpts with source metadata", "Same backend permission filter as the assistant"],
-  },
   playground: {
     title: "AI Playground — Learning Mode", phase: 3,
     what: "See what happens behind the scenes: compare LLM-only and RAG answers, tune chunking, Top-K, thresholds and prompts, and inspect retrieved chunks, scores, tokens, cost and latency.",

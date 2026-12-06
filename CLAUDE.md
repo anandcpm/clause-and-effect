@@ -28,7 +28,13 @@ FastAPI (Python 3.12, uv) · ChromaDB (local persistent) · SQLite (plain `sqlit
    is also instructed to emit `INSUFFICIENT_PHRASE`, which the service detects.
 8. **Streaming** via SSE events: `conversation → retrieval → token* → done | error`.
 9. **Simulated identity** via `X-Persona` header; replace `deps.current_persona()` for SSO.
-10. Synthetic data is Markdown with YAML front matter in `data/seed/documents`; metadata in the
+10. **Enterprise Search** (`app/search/service.py`): keyword = SQLite FTS5 (`chunks_fts`, porter
+    stemming, BM25, title x3 / heading x1.5); semantic = the Chroma collection; hybrid = RRF with
+    k=60. User terms are always quoted before reaching FTS5 (no query-syntax injection). Results
+    are deduplicated to one per document. `blocked_count` = restricted docs that would have made
+    the top `limit` of an unrestricted search. The FTS index is written by the ingestion pipeline
+    next to the vectors; startup re-indexes if either index is empty.
+11. Synthetic data is Markdown with YAML front matter in `data/seed/documents`; metadata in the
     front matter (department, doc_type, sensitivity, source, customers, products) flows into
     SQLite and Chroma metadata.
 
@@ -44,5 +50,5 @@ FastAPI (Python 3.12, uv) · ChromaDB (local persistent) · SQLite (plain `sqlit
 `make dev` · `make test` · `make reset` · backend tests: `cd backend && uv run pytest`.
 
 ## Phase status
-Phase 1 complete; personas/permissions and Knowledge Hub (Phase 2) done early. Next: Enterprise
-Search (keyword/BM25 + hybrid), then Playground + observability + evals (Phase 3).
+Phases 1 and 2 complete (assistant, ingestion, Knowledge Hub, personas, Enterprise Search).
+Next: Phase 3 — AI Playground, observability dashboard, evaluation runner.

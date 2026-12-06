@@ -34,6 +34,7 @@ export default function Home() {
               <button className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-40" disabled={!q.trim()}><ArrowUp className="h-5 w-5" /></button>
             </div>
           </form>
+          <button type="button" onClick={() => nav(`/search${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`)} className="mt-3 text-xs text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400">or search documents directly →</button>
           <div className="mx-auto mt-4 flex max-w-3xl flex-wrap justify-center gap-2">
             {suggestions.data?.map((s) => (
               <button key={s} onClick={() => ask(s)} className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs text-zinc-600 hover:border-indigo-300 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">{s}</button>

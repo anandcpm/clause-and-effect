@@ -37,3 +37,18 @@ export interface Health {
   embedding_model: string; offline_mode: boolean; documents: number; chunks: number;
   top_k: number; similarity_threshold: number; chunk_size: number; chunk_overlap: number;
 }
+
+export type SearchMode = "keyword" | "semantic" | "hybrid";
+
+export interface SearchResult {
+  document_id: string; chunk_id: string; chunk_index: number; title: string; heading?: string;
+  department: string; doc_type: string; source: string; sensitivity: string; doc_date?: string;
+  excerpt: string; passage: string; score: number; bm25: number | null; similarity: number | null;
+  keyword_rank: number | null; semantic_rank: number | null; more_passages: number;
+}
+
+export interface SearchResponse {
+  query: string; mode: SearchMode; terms: string[]; highlight: string[];
+  results: SearchResult[]; total_results: number; blocked_count: number;
+  threshold: number; explanation: string; latency_ms: number;
+}

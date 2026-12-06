@@ -65,6 +65,7 @@ class Repository:
         with self.db.connect() as c:
             c.execute("DELETE FROM documents WHERE id=?", (doc_id,))
             c.execute("DELETE FROM document_views WHERE document_id=?", (doc_id,))
+            c.execute("DELETE FROM chunks_fts WHERE document_id=?", (doc_id,))
 
     def record_view(self, doc_id: str, persona: str) -> None:
         with self.db.connect() as c:
@@ -76,6 +77,34 @@ class Repository:
                 "SELECT document_id, MAX(viewed_at) v FROM document_views WHERE persona=? "
                 "GROUP BY document_id ORDER BY v DESC LIMIT ?", (persona, limit)).fetchall()
         return [r["document_id"] for r in rows]
+
+    # ---- keyword index (FTS5) ------------------------------------------------
+    def replace_chunks(self, doc_id: str, title: str, chunks: list[tuple[int, str, str]]) -> None:
+        """chunks = [(chunk_index, heading, text)]. Replaces the document's keyword index rows."""
+        with self.db.connect() as c:
+            c.execute("DELETE FROM chunks_fts WHERE document_id=?", (doc_id,))
+            c.executemany(
+                "INSERT INTO chunks_fts (chunk_id, document_id, chunk_index, title, heading, text) "
+                "VALUES (?,?,?,?,?,?)",
+                [(f"{doc_id}::{i}", doc_id, i, title, h, t) for i, h, t in chunks])
+
+    def count_chunks(self) -> int:
+        with self.db.connect() as c:
+            return c.execute("SELECT COUNT(*) FROM chunks_fts").fetchone()[0]
+
+    def keyword_search(self, match: str, access_sql: str, params: list, limit: int) -> list[dict]:
+        """BM25 search joined to document metadata. Title matches weigh 3x, headings 1.5x.
+        bm25() returns lower-is-better negatives; we flip the sign so higher = better."""
+        sql = (
+            "SELECT f.chunk_id, f.document_id, f.chunk_index, f.heading, f.text, "
+            "-bm25(chunks_fts, 0, 0, 0, 3.0, 1.5, 1.0) AS bm25, "
+            "d.title, d.department, d.doc_type, d.source, d.sensitivity, d.doc_date "
+            "FROM chunks_fts f JOIN documents d ON d.id = f.document_id "
+            f"WHERE chunks_fts MATCH ? AND d.status = 'indexed' {access_sql} "
+            "ORDER BY bm25 DESC LIMIT ?"
+        )
+        with self.db.connect() as c:
+            return [dict(r) for r in c.execute(sql, [match, *params, limit]).fetchall()]
 
     # ---- conversations --------------------------------------------------
     def create_conversation(self, persona: str, title: str) -> dict:
@@ -141,5 +170,5 @@ class Repository:
     def reset_all(self) -> None:
         with self.db.connect() as c:
             for t in ("messages", "conversations", "ai_requests", "feedback", "document_views",
-                      "documents"):
+                      "documents", "chunks_fts"):
                 c.execute(f"DELETE FROM {t}")

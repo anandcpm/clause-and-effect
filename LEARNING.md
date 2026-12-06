@@ -74,11 +74,30 @@ backend detects and flags (amber banner in the UI, counted in metrics).
 - **Tradeoff:** Per-user filtering complicates caching and makes some answers less complete — by
   design.
 
-## 10. Tokens, cost and latency
+## 10. Keyword vs semantic vs hybrid search
+- **Keyword (BM25):** the classic search-engine score. A passage scores higher when it contains
+  your words, especially *rare* words (a match on "Orbitkite" is worth more than a match on
+  "policy"), and lower when it is very long. Title matches count 3x here. It's exact: "PTO" finds
+  "PTO", not "vacation". Great for names, product codes, error messages and jargon.
+- **Semantic (vectors):** compares meaning. With a neural embedding model, "time off for new
+  parents" finds the parental-leave paragraph even with no shared words. Weak spot: rare exact
+  tokens like "REJECT TEST LLC" can be drowned out.
+- **Hybrid (Reciprocal Rank Fusion):** run both, then for each passage add up 1 / (60 + rank) from
+  each list. A passage ranked #1 in one list and absent from the other scores 1/61 ≈ 0.0164;
+  ranked #1 in both it scores ≈ 0.0328. RRF only uses ranks, so it never has to reconcile BM25
+  scores (unbounded) with cosine similarities (0–1).
+- **Here:** Enterprise Search → **Compare all** shows the three side by side, with "only here"
+  tags on results a single mode found. Each hybrid result shows its KW # and SEM # ranks.
+- **Enterprise:** OpenSearch/Elasticsearch or Vespa for BM25, a vector index alongside, learned
+  re-rankers (cross-encoders) on the top ~50, and click-feedback to tune ranking.
+- **Tradeoff:** Hybrid costs two queries and an embedding call per search, and RRF's k=60 is a
+  convention rather than something tuned for this corpus.
+
+## 11. Tokens, cost and latency
 Tokens are word-pieces (~4 characters). You pay per input token (prompt + retrieved context)
 and output token. Each answer shows retrieval time, LLM time, tokens and estimated cost
 (pricing is configured in `.env`; offline mode shows estimates and $0).
 
-## 11. Streaming (SSE)
+## 12. Streaming (SSE)
 The answer is sent token-by-token over Server-Sent Events so the first words appear in well
 under a second, even if the full answer takes several.
