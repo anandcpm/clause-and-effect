@@ -2,12 +2,14 @@ import { Route, Routes } from "react-router-dom";
 import { DocumentDrawerProvider } from "./components/DocumentDrawer";
 import { Layout } from "./components/Layout";
 import Assistant from "./pages/Assistant";
-import ComingSoon from "./pages/ComingSoon";
 import CustomerStories from "./pages/CustomerStories";
 import DataSources from "./pages/DataSources";
 import EnterpriseSearch from "./pages/EnterpriseSearch";
+import Evals from "./pages/Evals";
 import Home from "./pages/Home";
 import KnowledgeHub from "./pages/KnowledgeHub";
+import Observability from "./pages/Observability";
+import Playground from "./pages/Playground";
 
 export default function App() {
   return (
@@ -20,8 +22,10 @@ export default function App() {
           <Route path="/stories" element={<CustomerStories />} />
           <Route path="/sources" element={<DataSources />} />
           <Route path="/search" element={<EnterpriseSearch />} />
-          <Route path="/playground" element={<ComingSoon page="playground" />} />
-          <Route path="/admin" element={<ComingSoon page="admin" />} />
+          <Route path="/playground" element={<Playground />} />
+          <Route path="/observability" element={<Observability />} />
+          <Route path="/admin" element={<Observability />} />
+          <Route path="/evals" element={<Evals />} />
           <Route path="*" element={<Home />} />
         </Routes>
       </Layout>

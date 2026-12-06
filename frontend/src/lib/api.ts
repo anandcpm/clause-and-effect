@@ -1,4 +1,4 @@
-import type { Conversation, DocumentMeta, Health, Message, Persona, SearchMode, SearchResponse } from "./types";
+import type { ChunkPreview, Conversation, DocumentMeta, EvalQuestion, EvalRun, Health, Message, MetricsOverview, Persona, PlaygroundDefaults, PlaygroundResult, RunConfig, SearchMode, SearchResponse } from "./types";
 
 let currentPersona = localStorage.getItem("persona") || "executive";
 export const setApiPersona = (id: string) => { currentPersona = id; };
@@ -14,6 +14,9 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }
+
+const post = <T>(path: string, body: unknown) =>
+  req<T>(path, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
 
 export const api = {
   health: () => req<Health>("/health"),
@@ -37,7 +40,15 @@ export const api = {
     Object.entries(filters).forEach(([k, v]) => v && params.set(k, v));
     return req<SearchResponse>(`/search?${params}`);
   },
-  metrics: () => req<Record<string, number | null>>("/metrics/summary"),
+  metricsOverview: (days: number) => req<MetricsOverview>(`/metrics/overview?days=${days}`),
+  playgroundConfig: () => req<PlaygroundDefaults>("/playground/config"),
+  playgroundRun: (question: string, cfg: RunConfig) => post<PlaygroundResult>("/playground/run", { question, ...cfg }),
+  chunkPreview: (document_id: string, chunk_size: number, chunk_overlap: number) =>
+    post<ChunkPreview>("/playground/chunks", { document_id, chunk_size, chunk_overlap }),
+  evalQuestions: () => req<EvalQuestion[]>("/evals/questions"),
+  evalRuns: () => req<EvalRun[]>("/evals/runs"),
+  evalRun: (id: string) => req<EvalRun>(`/evals/runs/${id}`),
+  runEval: (cfg: RunConfig & { label?: string }) => post<EvalRun>("/evals/runs", cfg),
   feedback: (message_id: string, rating: number) =>
     req("/feedback", { method: "POST", body: JSON.stringify({ message_id, rating }),
       headers: { "Content-Type": "application/json" } }),

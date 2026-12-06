@@ -167,6 +167,12 @@ class SearchService:
         return rows, blocked
 
     # ---- public API -----------------------------------------------------------------
+    def keyword_chunks(self, q: str, persona: Persona, n: int) -> tuple[list[dict], int]:
+        """Top-n permitted chunks by BM25 (for the Playground's keyword/hybrid RAG), plus the
+        number of restricted documents that would otherwise have ranked in the top n."""
+        rows, blocked = self._keyword(fts_match(query_terms(q)), persona, SearchFilters(), n, n)
+        return rows[:n], len(blocked)
+
     def search(self, q: str, persona: Persona, mode: str = "hybrid",
                filters: SearchFilters | None = None, limit: int = 10) -> dict:
         if mode not in MODES:

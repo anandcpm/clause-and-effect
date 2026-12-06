@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from .database import Database
 
 JSON_FIELDS = {"customers", "products", "sources", "meta"}
+EVAL_JSON = ("config", "summary", "results")
 
 
 def now_iso() -> str:
@@ -23,6 +24,14 @@ def _row(r) -> dict | None:
     d = dict(r)
     for k in JSON_FIELDS & d.keys():
         d[k] = json.loads(d[k] or ("{}" if k == "meta" else "[]"))
+    return d
+
+
+def _eval_row(r) -> dict:
+    d = dict(r)
+    for k in EVAL_JSON:
+        if k in d:
+            d[k] = json.loads(d[k])
     return d
 
 
@@ -167,8 +176,44 @@ class Repository:
             fb = c.execute("SELECT SUM(rating>0) up, SUM(rating<0) down FROM feedback").fetchone()
         return {**dict(r), "feedback_up": fb["up"] or 0, "feedback_down": fb["down"] or 0}
 
+    # ---- observability ----------------------------------------------------
+    def requests_since(self, since_iso: str) -> list[dict]:
+        """Request metrics only: no questions, answers or document text are stored here."""
+        with self.db.connect() as c:
+            rows = c.execute("SELECT * FROM ai_requests WHERE created_at >= ? ORDER BY created_at",
+                             (since_iso,)).fetchall()
+        return [dict(r) for r in rows]
+
+    def feedback_since(self, since_iso: str) -> dict:
+        with self.db.connect() as c:
+            r = c.execute("SELECT SUM(rating>0) up, SUM(rating<0) down FROM feedback "
+                          "WHERE created_at >= ?", (since_iso,)).fetchone()
+        return {"up": r["up"] or 0, "down": r["down"] or 0}
+
+    # ---- evaluations ------------------------------------------------------
+    def save_eval_run(self, run: dict) -> dict:
+        run = {"id": new_id("e_"), "created_at": now_iso(), **run}
+        row = {k: json.dumps(v) if k in EVAL_JSON else v
+               for k, v in run.items()}
+        with self.db.connect() as c:
+            c.execute(f"INSERT INTO eval_runs ({','.join(row)}) VALUES "
+                      f"({','.join('?' * len(row))})", list(row.values()))
+        return run
+
+    def list_eval_runs(self, limit: int = 20) -> list[dict]:
+        with self.db.connect() as c:
+            rows = c.execute("SELECT id,label,config,llm_provider,llm_model,embedding_provider,"
+                             "total,passed,summary,created_at FROM eval_runs "
+                             "ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+        return [_eval_row(r) for r in rows]
+
+    def get_eval_run(self, run_id: str) -> dict | None:
+        with self.db.connect() as c:
+            r = c.execute("SELECT * FROM eval_runs WHERE id=?", (run_id,)).fetchone()
+        return _eval_row(r) if r else None
+
     def reset_all(self) -> None:
         with self.db.connect() as c:
             for t in ("messages", "conversations", "ai_requests", "feedback", "document_views",
-                      "documents", "chunks_fts"):
+                      "documents", "chunks_fts", "eval_runs"):
                 c.execute(f"DELETE FROM {t}")

@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
+from app.observability.metrics import overview
 from app.deps import Container, current_persona, get_container
 from app.permissions.personas import DEPARTMENTS, PERSONAS, SENSITIVITIES, Persona
 from app.permissions.policy import can_access
@@ -97,6 +98,11 @@ def sources(persona: Persona = Depends(current_persona), c: Container = Depends(
     planned = [{"name": n, "description": desc, "status": "planned"}
                for n, desc in PLANNED_CONNECTORS]
     return {"active": active, "planned": planned}
+
+
+@router.get("/metrics/overview")
+def metrics_overview(days: int = Query(7, ge=1, le=90), c: Container = Depends(get_container)):
+    return overview(c.repo, days)
 
 
 @router.get("/metrics/summary")

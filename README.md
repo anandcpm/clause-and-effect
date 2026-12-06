@@ -8,7 +8,7 @@ architecture and to **demo** it in solutions-engineering conversations.
 
 > All company data is synthetic. Access control is simulated, not production authentication.
 
-## What works today (Phases 1 and 2)
+## What works today (Phases 1–3)
 
 | Feature | Status |
 |---|---|
@@ -21,7 +21,10 @@ architecture and to **demo** it in solutions-engineering conversations.
 | Enterprise Search: keyword (BM25), semantic, hybrid (RRF), side-by-side compare, filters, highlighted excerpts | ✅ |
 | Home, Customer Stories, Data Sources, light/dark mode | ✅ |
 | Offline demo mode (no API key needed) | ✅ |
-| AI Playground, Observability, Evals | 🔜 Phase 3 (see ROADMAP.md) |
+| AI Playground: two pipelines side by side (LLM only vs RAG, semantic/keyword/hybrid), live knobs, exact prompt, tokens, cost, latency; chunking lab | ✅ |
+| Observability: requests, cost, p50/p95 latency, tokens, refusal and access-control rates, breakdowns, recent requests | ✅ |
+| Evaluations: 10-question set scored on retrieval, citations, answers, refusals and permission leaks; run history | ✅ |
+| Connectors, MCP, agents, GraphRAG | 🔜 Phase 4 (see ROADMAP.md) |
 
 ## Quick start (macOS)
 
@@ -68,6 +71,9 @@ backend/app/
   ingestion/     extract → chunk → embed → store
   rag/           retriever (permission-filtered), prompts, chat service (SSE)
   search/        enterprise search: keyword (FTS5/BM25), semantic, hybrid (RRF)
+  playground/    configurable single-shot RAG runs + chunking preview
+  evals/         evaluation runner and scoring
+  observability/ pricing table and dashboard aggregation
   permissions/   simulated personas + access policy
   db/            SQLite repository (documents, conversations, metrics)
   api/routes/    REST + streaming endpoints
@@ -75,7 +81,7 @@ backend/app/
 backend/tests/   pytest suite (runs fully offline)
 frontend/src/    React + TypeScript + Tailwind UI
 data/seed/       synthetic documents + entities.json
-data/eval/       evaluation questions (used in Phase 3)
+data/eval/       evaluation questions (Evaluations page)
 data/runtime/    SQLite, Chroma, uploads (git-ignored; DATA_DIR)
 ```
 

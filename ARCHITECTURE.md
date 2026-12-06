@@ -101,6 +101,34 @@ step), so keyword and semantic results refer to identical `document_id::chunk_in
 be fused. In production this would be OpenSearch/Elasticsearch (BM25) plus a vector index, or
 PostgreSQL with `tsvector` + pgvector.
 
+## Playground and evaluation flow (Phase 3)
+
+```mermaid
+flowchart LR
+  PG[Playground page<br/>config A + config B] -->|POST /playground/run ×2| PS
+  EV[Evaluations page] -->|POST /evals/runs| ER[EvalRunner<br/>questions.json]
+  ER -->|each question as its own persona| PS[PlaygroundService.run]
+  PS --> M{mode}
+  M -- llm_only --> L[LLM: system prompt + question]
+  M -- rag --> RT{retrieval}
+  RT -- semantic --> SEM[Retriever<br/>Chroma + threshold]
+  RT -- keyword --> KW[SearchService.keyword_chunks<br/>FTS5 BM25]
+  RT -- hybrid --> H[both, fused with RRF]
+  SEM & KW & H --> G{any hits?}
+  G -- no --> NE[insufficient evidence<br/>LLM not called]
+  G -- yes --> L2[LLM: build_messages]
+  L & L2 & NE --> LOG[(ai_requests<br/>kind = playground / eval)]
+  ER --> SC[score: retrieval_hit · citation ·<br/>answer_contains · refusal · no_leak]
+  SC --> DB[(eval_runs)]
+  LOG --> OBS[GET /metrics/overview → Observability page]
+```
+
+The Playground is stateless (no conversation history) and non-streaming, so one response can
+carry the whole trace: sources with scores and ranks, the exact prompt, usage, cost and latency.
+Evals call the same `PlaygroundService.run`, so what you inspect in the Playground is exactly what
+the evals measure. Permission checks are identical to the Assistant's. `ai_requests` holds only
+metrics (never questions, answers or document text), which is why the dashboard can show it.
+
 ## Permission model (simulated)
 
 | Persona | Departments ("department" docs) | Confidential |
@@ -158,7 +186,7 @@ different security models, latencies and failure modes.
 
 | Store | Holds | Production equivalent |
 |---|---|---|
-| SQLite `clause_effect.db` | documents (+full text), FTS5 keyword index of chunks, conversations, messages, request metrics, feedback, views | PostgreSQL (+ tsvector / OpenSearch) |
+| SQLite `clause_effect.db` | documents (+full text), FTS5 keyword index of chunks, conversations, messages, request metrics, feedback, views, eval runs | PostgreSQL (+ tsvector / OpenSearch) |
 | ChromaDB `chroma/` | chunk text, vectors, filterable metadata; one collection per embedding model | pgvector, OpenSearch, Pinecone |
 | `uploads/` | original uploaded files | S3 / GCS / Azure Blob |
 

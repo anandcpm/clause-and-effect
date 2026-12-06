@@ -12,6 +12,7 @@ from typing import Iterator
 
 from app.core.config import Settings
 from app.db.repository import Repository
+from app.observability.pricing import cost_usd
 from app.permissions.personas import Persona
 from app.providers.llm.base import ChatMessage, LLMProvider, StreamResult
 from app.providers.vectorstore.base import VectorHit
@@ -61,11 +62,8 @@ class ChatService:
         return [ChatMessage(m["role"], m["content"]) for m in msgs]
 
     def _cost(self, prompt: int, completion: int, emb: int) -> float:
-        if self.llm.name == "mock":
-            return 0.0
-        return round(prompt / 1e6 * self.s.llm_price_input_per_1m
-                     + completion / 1e6 * self.s.llm_price_output_per_1m
-                     + emb / 1e6 * self.s.embedding_price_per_1m, 6)
+        return cost_usd(self.s, self.llm.name, self.llm.model, prompt, completion, emb,
+                        self.retriever.embeddings.name)
 
     def _followups(self, question: str, answer: str, sources: list[dict]) -> list[str]:
         try:
@@ -140,6 +138,7 @@ class ChatService:
             "chunks_blocked": r.blocked_count,
             "top_similarity": r.hits[0].similarity if r.hits else None,
             "insufficient_evidence": int(insufficient),
+            "kind": "chat", "retrieval_mode": "semantic",
         })
         if self.s.log_sensitive_content:
             log.info("Q: %s | A: %s", question, answer[:200])

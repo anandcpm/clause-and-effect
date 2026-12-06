@@ -21,6 +21,8 @@ from app.providers.llm.factory import build_llm
 from app.providers.vectorstore.chroma_store import ChromaVectorStore
 from app.rag.retriever import Retriever
 from app.rag.service import ChatService
+from app.evals.runner import EvalRunner
+from app.playground.service import PlaygroundService
 from app.search.service import SearchService
 
 
@@ -35,6 +37,8 @@ class Container:
     retriever: Retriever
     chat: ChatService
     search: SearchService
+    playground: PlaygroundService
+    evals: EvalRunner
 
 
 def build_container(settings: Settings) -> Container:
@@ -44,12 +48,14 @@ def build_container(settings: Settings) -> Container:
     store = ChromaVectorStore(settings.chroma_dir, f"clause_effect_{embeddings.collection_suffix}")
     llm = build_llm(settings)
     retriever = Retriever(embeddings, store)
+    search = SearchService(repo, embeddings, store, settings.similarity_threshold)
+    playground = PlaygroundService(settings, repo, retriever, search, llm)
     return Container(
         settings=settings, repo=repo, embeddings=embeddings, store=store, llm=llm,
         pipeline=IngestionPipeline(repo, embeddings, store, settings.chunk_size,
                                    settings.chunk_overlap),
         retriever=retriever, chat=ChatService(settings, repo, retriever, llm),
-        search=SearchService(repo, embeddings, store, settings.similarity_threshold),
+        search=search, playground=playground, evals=EvalRunner(settings, repo, playground),
     )
 
 

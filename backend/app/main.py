@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import chat, documents, search, system
+from app.api.routes import chat, documents, evals, playground, search, system
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.deps import get_container
@@ -43,7 +43,8 @@ def create_app() -> FastAPI:
         CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=False,
         allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type", "X-Persona"],
     )
-    for r in (system.router, documents.router, chat.router, search.router):
+    for r in (system.router, documents.router, chat.router, search.router, playground.router,
+              evals.router):
         app.include_router(r, prefix="/api")
     return app
 

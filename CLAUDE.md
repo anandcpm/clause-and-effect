@@ -34,7 +34,15 @@ FastAPI (Python 3.12, uv) · ChromaDB (local persistent) · SQLite (plain `sqlit
     are deduplicated to one per document. `blocked_count` = restricted docs that would have made
     the top `limit` of an unrestricted search. The FTS index is written by the ingestion pipeline
     next to the vectors; startup re-indexes if either index is empty.
-11. Synthetic data is Markdown with YAML front matter in `data/seed/documents`; metadata in the
+11. **Playground and evals** (`app/playground/service.py`, `app/evals/runner.py`): one stateless,
+    non-streaming `PlaygroundService.run(question, persona, RunConfig)` returns sources, the exact
+    prompt, usage, cost and latency. Evals reuse it per question (each with its own persona), so
+    the Playground and evals share one code path. Eval runs are stored in `eval_runs` as JSON.
+12. **Observability**: every request writes one metrics-only row to `ai_requests`, tagged
+    `kind` = chat / playground / eval. `observability/metrics.py` aggregates it; cost uses
+    `observability/pricing.py` (the configured model uses the `LLM_PRICE_*` settings). Never add
+    question, answer or document text to `ai_requests`.
+13. Synthetic data is Markdown with YAML front matter in `data/seed/documents`; metadata in the
     front matter (department, doc_type, sensitivity, source, customers, products) flows into
     SQLite and Chroma metadata.
 
@@ -50,5 +58,5 @@ FastAPI (Python 3.12, uv) · ChromaDB (local persistent) · SQLite (plain `sqlit
 `make dev` · `make test` · `make reset` · backend tests: `cd backend && uv run pytest`.
 
 ## Phase status
-Phases 1 and 2 complete (assistant, ingestion, Knowledge Hub, personas, Enterprise Search).
-Next: Phase 3 — AI Playground, observability dashboard, evaluation runner.
+Phases 1–3 complete (assistant, ingestion, Knowledge Hub, personas, Enterprise Search, AI
+Playground, Observability, Evaluations). Next: Phase 4 — connectors, MCP, GraphRAG, agents.

@@ -1,0 +1,358 @@
+import clsx from "clsx";
+import { AlertTriangle, ChevronDown, ChevronRight, EyeOff, FlaskConical, Lock, Play, RotateCcw, Scissors, ShieldAlert } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { AnswerMarkdown } from "../components/AnswerMarkdown";
+import { PageHeader, Tip } from "../components/ui";
+import { api } from "../lib/api";
+import { usePersona } from "../lib/persona";
+import type { PlaygroundDefaults, PlaygroundResult, PlaygroundSource, Retrieval, RunConfig, Source } from "../lib/types";
+import { useAsync } from "../lib/useAsync";
+
+const blank = (mode: RunConfig["mode"], retrieval: Retrieval = "semantic"): RunConfig =>
+  ({ mode, retrieval, top_k: 5, threshold: null, temperature: null, model: null, system_prompt: null });
+
+const PRESETS: { label: string; why: string; a: Partial<RunConfig>; b: Partial<RunConfig> }[] = [
+  { label: "LLM only vs RAG", why: "Does retrieval change the answer?", a: blank("llm_only"), b: blank("rag") },
+  { label: "Keyword vs semantic", why: "Exact words vs meaning", a: blank("rag", "keyword"), b: blank("rag", "semantic") },
+  { label: "Semantic vs hybrid", why: "Does fusing both lists help?", a: blank("rag", "semantic"), b: blank("rag", "hybrid") },
+  { label: "Top K 2 vs 10", why: "Less vs more context", a: { ...blank("rag"), top_k: 2 }, b: { ...blank("rag"), top_k: 10 } },
+  { label: "Strict vs loose threshold", why: "When should it refuse?", a: { ...blank("rag"), threshold: 0.3 }, b: { ...blank("rag"), threshold: 0.05 } },
+];
+
+const EXAMPLES = [
+  "What discount can an account executive approve without additional sign-off?",
+  "What caused the August 2026 state filing outage?",
+  "What was Q3 FY2026 revenue versus plan?",
+  "Can support agents approve all refunds automatically?",
+  "What is the capital of France?",
+];
+
+const TIPS = {
+  mode: "LLM only sends just your question to the model: it answers from training data and knows nothing about BetterCallAI. RAG first retrieves permitted passages and asks the model to answer only from them, with citations.",
+  retrieval: "How passages are found. Semantic compares meaning with embeddings; keyword uses BM25 full-text matching; hybrid merges both rankings with Reciprocal Rank Fusion.",
+  top_k: "How many passages go into the prompt. More context can help recall but costs tokens and can distract the model.",
+  threshold: "Minimum cosine similarity for a semantic hit to be used. If nothing clears it, the model is not called at all and you get an insufficient-evidence reply. Keyword hits have no threshold.",
+  temperature: "Randomness of the model's wording. Low (0–0.2) is best for grounded, repeatable answers.",
+  model: "Which LLM generates the answer. Bigger models reason better and cost more per token.",
+  prompt: "The instructions sent before the context. Edit it to see how instructions change behaviour, e.g. remove the citation rule.",
+};
+
+function Field({ label, tip, children }: { label: string; tip: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 flex text-xs font-medium text-zinc-600 dark:text-zinc-300"><Tip text={tip}>{label}</Tip></span>
+      {children}
+    </label>
+  );
+}
+
+function Segmented<T extends string>({ value, options, onChange, disabled }: { value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean }) {
+  return (
+    <div className={clsx("flex rounded-lg border border-zinc-200 p-0.5 dark:border-zinc-700", disabled && "opacity-40")}>
+      {options.map(([v, l]) => (
+        <button key={v} type="button" disabled={disabled} onClick={() => onChange(v)}
+          className={clsx("flex-1 rounded-md px-2 py-1 text-xs font-medium", value === v ? "bg-indigo-600 text-white" : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800")}>{l}</button>
+      ))}
+    </div>
+  );
+}
+
+function ConfigPanel({ cfg, set, d }: { cfg: RunConfig; set: (c: RunConfig) => void; d: PlaygroundDefaults }) {
+  const [promptOpen, setPromptOpen] = useState(false);
+  const rag = cfg.mode === "rag";
+  const up = (patch: Partial<RunConfig>) => set({ ...cfg, ...patch });
+  const defaultPrompt = rag ? d.system_prompt_rag : d.system_prompt_llm_only;
+  return (
+    <div className="space-y-3">
+      <Field label="Mode" tip={TIPS.mode}>
+        <Segmented value={cfg.mode} options={[["llm_only", "LLM only"], ["rag", "RAG"]]} onChange={(mode) => up({ mode, system_prompt: null })} />
+      </Field>
+      <Field label="Retrieval" tip={TIPS.retrieval}>
+        <Segmented disabled={!rag} value={cfg.retrieval} options={[["semantic", "Semantic"], ["keyword", "Keyword"], ["hybrid", "Hybrid"]]} onChange={(retrieval) => up({ retrieval })} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={`Top K · ${cfg.top_k}`} tip={TIPS.top_k}>
+          <input type="range" min={1} max={20} value={cfg.top_k} disabled={!rag} onChange={(e) => up({ top_k: +e.target.value })} className="w-full accent-indigo-600 disabled:opacity-40" />
+        </Field>
+        <Field label={`Threshold · ${(cfg.threshold ?? d.threshold).toFixed(2)}`} tip={TIPS.threshold}>
+          <input type="range" min={0} max={0.8} step={0.01} value={cfg.threshold ?? d.threshold} disabled={!rag || cfg.retrieval === "keyword"} onChange={(e) => up({ threshold: +e.target.value })} className="w-full accent-indigo-600 disabled:opacity-40" />
+        </Field>
+        <Field label={`Temperature · ${(cfg.temperature ?? d.temperature).toFixed(1)}`} tip={TIPS.temperature}>
+          <input type="range" min={0} max={1.5} step={0.1} value={cfg.temperature ?? d.temperature} disabled={d.offline_mode} onChange={(e) => up({ temperature: +e.target.value })} className="w-full accent-indigo-600 disabled:opacity-40" />
+        </Field>
+        <Field label="Model" tip={TIPS.model}>
+          <select className="input !py-1 text-xs" value={cfg.model ?? d.model} disabled={d.models.length < 2} onChange={(e) => up({ model: e.target.value })}>
+            {d.models.map((m) => <option key={m}>{m}</option>)}
+          </select>
+        </Field>
+      </div>
+      <div>
+        <button type="button" onClick={() => setPromptOpen(!promptOpen)} className="flex items-center gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">
+          {promptOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+          <Tip text={TIPS.prompt}>System prompt</Tip>
+          {cfg.system_prompt !== null && <span className="ml-1 rounded bg-amber-100 px-1.5 text-[10px] text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">edited</span>}
+        </button>
+        {promptOpen && (
+          <div className="mt-2">
+            <textarea rows={8} className="input font-mono !text-[11px] leading-relaxed" value={cfg.system_prompt ?? defaultPrompt} onChange={(e) => up({ system_prompt: e.target.value })} />
+            {cfg.system_prompt !== null && <button type="button" onClick={() => up({ system_prompt: null })} className="mt-1 flex items-center gap-1 text-[11px] text-indigo-600 dark:text-indigo-400"><RotateCcw className="h-3 w-3" />Reset to default</button>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function scoreOf(s: PlaygroundSource, r: Retrieval) {
+  if (r === "keyword") return { v: s.bm25?.toFixed(2) ?? "—", name: "BM25" };
+  if (r === "hybrid") return { v: s.rrf?.toFixed(4) ?? "—", name: "RRF" };
+  return { v: s.similarity?.toFixed(2) ?? "—", name: "similarity" };
+}
+
+function ChunkRow({ s, retrieval }: { s: PlaygroundSource; retrieval: Retrieval }) {
+  const [open, setOpen] = useState(false);
+  const sc = scoreOf(s, retrieval);
+  return (
+    <div className="rounded-lg border border-zinc-200 dark:border-zinc-800">
+      <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs">
+        <span className="grid h-5 w-5 shrink-0 place-items-center rounded bg-zinc-100 font-medium tabular-nums dark:bg-zinc-800">{s.n}</span>
+        <span className="min-w-0 flex-1 truncate"><span className="font-medium">{s.title}</span>{s.heading && <span className="text-zinc-500"> · {s.heading}</span>}</span>
+        {s.flagged && <span title="Looks like it contains instructions aimed at an AI. Treated as data." className="text-amber-600"><ShieldAlert className="h-3.5 w-3.5" /></span>}
+        {s.cited && <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200">cited</span>}
+        {retrieval === "hybrid" && (
+          <span className="flex gap-1 text-[10px] text-zinc-500">
+            <span title="Rank in the keyword list">KW {s.keyword_rank ? `#${s.keyword_rank}` : "—"}</span>
+            <span title="Rank in the semantic list">SEM {s.semantic_rank ? `#${s.semantic_rank}` : "—"}</span>
+          </span>
+        )}
+        <span className="w-24 text-right tabular-nums text-zinc-500" title={sc.name}>{sc.name} {sc.v}</span>
+      </button>
+      {open && <pre className="whitespace-pre-wrap border-t border-zinc-200 px-3 py-2 font-sans text-xs leading-relaxed text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">{s.excerpt}</pre>}
+    </div>
+  );
+}
+
+function Stat({ label, value, tip }: { label: string; value: ReactNode; tip?: string }) {
+  return (
+    <div className="rounded-lg bg-zinc-50 px-2.5 py-1.5 dark:bg-zinc-800/50" title={tip}>
+      <div className="text-[10px] uppercase tracking-wide text-zinc-500">{label}</div>
+      <div className="text-sm font-semibold tabular-nums">{value}</div>
+    </div>
+  );
+}
+
+function ResultPanel({ r }: { r: PlaygroundResult }) {
+  const [showPrompt, setShowPrompt] = useState(false);
+  const u = r.usage;
+  const total = r.latency.total_ms || 1;
+  const sources = r.sources as unknown as Source[];
+  return (
+    <div className="space-y-4">
+      {r.insufficient_evidence && (
+        <div className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+          <AlertTriangle className="h-4 w-4" />{r.llm_called ? "Model reported insufficient evidence." : "Nothing cleared the threshold, so the model was not called."}
+        </div>
+      )}
+      <div className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"><AnswerMarkdown text={r.answer} sources={sources} onCite={() => {}} /></div>
+      <div className="grid grid-cols-4 gap-2">
+        <Stat label="Tokens in" value={`${u.estimated ? "≈" : ""}${u.prompt_tokens.toLocaleString()}`} tip="Prompt tokens: system prompt + context + question" />
+        <Stat label="Tokens out" value={`${u.estimated ? "≈" : ""}${u.completion_tokens.toLocaleString()}`} tip="Completion tokens generated by the model" />
+        <Stat label="Cost" value={r.cost_usd ? `$${r.cost_usd.toFixed(5)}` : "$0"} tip={r.cost_usd ? "Estimated from list prices in pricing.py" : "Offline mode is free"} />
+        <Stat label="Latency" value={`${Math.round(r.latency.total_ms)} ms`} />
+      </div>
+      <div>
+        <div className="mb-1 flex justify-between text-[11px] text-zinc-500"><span>Retrieval {Math.round(r.latency.retrieval_ms)} ms</span><span>LLM {Math.round(r.latency.llm_ms)} ms</span></div>
+        <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800" title="Where the time went">
+          <div className="rounded-full bg-indigo-300 dark:bg-indigo-700" style={{ width: `${(r.latency.retrieval_ms / total) * 100}%` }} />
+          <div className="rounded-full bg-indigo-600 dark:bg-indigo-400" style={{ width: `${(r.latency.llm_ms / total) * 100}%` }} />
+        </div>
+      </div>
+      {r.config.mode === "rag" && (
+        <div>
+          <div className="mb-2 flex items-center justify-between text-xs font-medium">
+            <span>Retrieved context · {r.sources.length} passage{r.sources.length === 1 ? "" : "s"}</span>
+            <span className="flex gap-3 font-normal text-zinc-500">
+              {r.below_threshold > 0 && <span className="flex items-center gap-1" title="Permitted passages too weak to use"><EyeOff className="h-3 w-3" />{r.below_threshold} below threshold</span>}
+              {r.blocked_count > 0 && <span className="flex items-center gap-1" title="Relevant passages withheld by access control for this persona (simulated)"><Lock className="h-3 w-3" />{r.blocked_count} withheld</span>}
+            </span>
+          </div>
+          <div className="space-y-1.5">{r.sources.map((s) => <ChunkRow key={s.n} s={s} retrieval={r.config.retrieval} />)}</div>
+        </div>
+      )}
+      <div>
+        <button onClick={() => setShowPrompt(!showPrompt)} className="flex items-center gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">
+          {showPrompt ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}Exact prompt sent to the model
+        </button>
+        {showPrompt && (
+          r.prompt.length ? (
+            <div className="mt-2 space-y-2">
+              {r.prompt.map((m, i) => (
+                <div key={i} className="rounded-lg border border-zinc-200 dark:border-zinc-800">
+                  <div className="border-b border-zinc-200 px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-800">{m.role}</div>
+                  <pre className="max-h-72 overflow-auto whitespace-pre-wrap px-3 py-2 font-mono text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-300">{m.content}</pre>
+                </div>
+              ))}
+            </div>
+          ) : <p className="mt-2 text-xs text-zinc-500">No prompt: the model was not called.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Column({ label, cfg, set, d, result, loading, error }: {
+  label: string; cfg: RunConfig; set: (c: RunConfig) => void; d: PlaygroundDefaults;
+  result?: PlaygroundResult; loading: boolean; error?: string;
+}) {
+  return (
+    <div className="card min-w-0 p-5">
+      <div className="mb-4 flex items-center gap-2">
+        <span className="grid h-6 w-6 place-items-center rounded-md bg-indigo-600 text-xs font-semibold text-white">{label}</span>
+        <span className="text-sm font-semibold">{cfg.mode === "llm_only" ? "LLM only" : `RAG · ${cfg.retrieval}`}</span>
+      </div>
+      <ConfigPanel cfg={cfg} set={set} d={d} />
+      <div className="mt-5 border-t border-zinc-200 pt-5 dark:border-zinc-800">
+        {loading ? <div className="animate-pulse text-sm text-zinc-400">Running…</div>
+          : error ? <div className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{error}</div>
+          : result ? <ResultPanel r={result} />
+          : <p className="text-sm text-zinc-400">Results appear here.</p>}
+      </div>
+    </div>
+  );
+}
+
+function CompareLab({ d }: { d: PlaygroundDefaults }) {
+  const { persona, current } = usePersona();
+  const [q, setQ] = useState(EXAMPLES[0]);
+  const [a, setA] = useState<RunConfig>(blank("llm_only"));
+  const [b, setB] = useState<RunConfig>(blank("rag"));
+  const [res, setRes] = useState<{ a?: PlaygroundResult; b?: PlaygroundResult; ea?: string; eb?: string }>({});
+  const [loading, setLoading] = useState(false);
+  useEffect(() => setRes({}), [persona]);
+
+  async function run(question = q) {
+    if (!question.trim()) return;
+    setLoading(true); setRes({});
+    const [ra, rb] = await Promise.allSettled([api.playgroundRun(question, a), api.playgroundRun(question, b)]);
+    setRes({
+      a: ra.status === "fulfilled" ? ra.value : undefined, ea: ra.status === "rejected" ? String(ra.reason?.message ?? ra.reason) : undefined,
+      b: rb.status === "fulfilled" ? rb.value : undefined, eb: rb.status === "rejected" ? String(rb.reason?.message ?? rb.reason) : undefined,
+    });
+    setLoading(false);
+  }
+
+  return (
+    <div className="space-y-5">
+      <form className="card p-4" onSubmit={(e) => { e.preventDefault(); run(); }}>
+        <div className="flex gap-2">
+          <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask a question to run through both pipelines" />
+          <button className="btn-primary shrink-0" disabled={loading || !q.trim()}><Play className="h-4 w-4" />Run both</button>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-zinc-500">Try:</span>
+          {EXAMPLES.map((e) => <button type="button" key={e} onClick={() => { setQ(e); run(e); }} className="chip hover:border-indigo-300">{e.length > 48 ? e.slice(0, 46) + "…" : e}</button>)}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-zinc-500">Presets:</span>
+          {PRESETS.map((p) => <button type="button" key={p.label} title={p.why} onClick={() => { setA({ ...blank("rag"), ...p.a }); setB({ ...blank("rag"), ...p.b }); setRes({}); }} className="chip hover:border-indigo-300">{p.label}</button>)}
+        </div>
+        <p className="mt-3 text-[11px] text-zinc-500">Running as <b>{current?.title}</b>: retrieval only sees documents this persona can access. Every run is logged to Observability.</p>
+      </form>
+      <div className="grid gap-5 xl:grid-cols-2">
+        <Column label="A" cfg={a} set={setA} d={d} result={res.a} error={res.ea} loading={loading} />
+        <Column label="B" cfg={b} set={setB} d={d} result={res.b} error={res.eb} loading={loading} />
+      </div>
+    </div>
+  );
+}
+
+/** Characters at the start of `cur` that repeat the end of `prev` (the chunk overlap). */
+function overlapLen(prev: string | undefined, cur: string) {
+  if (!prev) return 0;
+  for (let k = Math.min(prev.length, cur.length); k > 20; k--) if (prev.endsWith(cur.slice(0, k))) return k;
+  return 0;
+}
+
+function ChunkLab({ d }: { d: PlaygroundDefaults }) {
+  const { persona } = usePersona();
+  const docs = useAsync(api.documents, [persona]);
+  const indexed = useMemo(() => (docs.data?.documents ?? []).filter((x) => x.status === "indexed"), [docs.data]);
+  const [docId, setDocId] = useState("");
+  const [size, setSize] = useState(d.chunk_size);
+  const [overlap, setOverlap] = useState(d.chunk_overlap);
+  const id = docId || indexed[0]?.id || "";
+  const maxOverlap = Math.floor(size / 2) - 1;
+  const ov = Math.min(overlap, maxOverlap);
+  const preview = useAsync(() => (id ? api.chunkPreview(id, size, ov) : Promise.resolve(undefined)), [id, size, ov, persona]);
+  const p = preview.data;
+  return (
+    <div className="space-y-5">
+      <div className="card grid gap-4 p-4 md:grid-cols-3">
+        <Field label="Document" tip="Any indexed document your persona can access.">
+          <select className="input !py-1.5 text-sm" value={id} onChange={(e) => setDocId(e.target.value)}>
+            {indexed.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+          </select>
+        </Field>
+        <Field label={`Chunk size · ${size} chars`} tip="Maximum characters per chunk. Small chunks are precise but lose context; large chunks keep context but dilute the embedding.">
+          <input type="range" min={200} max={3000} step={50} value={size} onChange={(e) => setSize(+e.target.value)} className="w-full accent-indigo-600" />
+        </Field>
+        <Field label={`Overlap · ${ov} chars`} tip="Characters repeated from the end of the previous chunk, so a fact that straddles a boundary is still retrievable.">
+          <input type="range" min={0} max={maxOverlap} step={10} value={ov} onChange={(e) => setOverlap(+e.target.value)} className="w-full accent-indigo-600" />
+        </Field>
+      </div>
+      {p && (
+        <>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Stat label="Chunks (preview)" value={p.count} />
+            <Stat label="Chunks (indexed)" value={p.indexed_chunks} tip={`Indexed with size ${p.indexed_settings.chunk_size}, overlap ${p.indexed_settings.chunk_overlap}`} />
+            <Stat label="Avg chunk" value={`${p.avg_chars} chars`} />
+            <Stat label="Document" value={`${p.chars.toLocaleString()} chars`} />
+          </div>
+          <p className="text-xs text-zinc-500">Preview only: nothing is re-indexed. To change the live index, set <code>CHUNK_SIZE</code> / <code>CHUNK_OVERLAP</code> in <code>.env</code> and run <code>make reset</code>. <mark className="rounded bg-amber-200/70 px-1 text-inherit dark:bg-amber-400/30">Highlighted</mark> text repeats the previous chunk (overlap).</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            {p.chunks.map((c, i) => {
+              const k = overlapLen(p.chunks[i - 1]?.text, c.text);
+              return (
+                <div key={c.index} className="card p-3">
+                  <div className="mb-1.5 flex items-center justify-between text-[11px] text-zinc-500">
+                    <span className="truncate font-medium text-zinc-700 dark:text-zinc-200">#{c.index + 1} · {c.heading || "(no heading)"}</span>
+                    <span className="shrink-0 tabular-nums">{c.chars} chars</span>
+                  </div>
+                  <p className="whitespace-pre-wrap text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
+                    {k > 0 && <mark className="rounded bg-amber-200/70 text-inherit dark:bg-amber-400/30">{c.text.slice(0, k)}</mark>}{c.text.slice(k)}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {preview.error && <div className="text-sm text-rose-600">{preview.error}</div>}
+    </div>
+  );
+}
+
+export default function Playground() {
+  const cfg = useAsync(api.playgroundConfig, []);
+  const [tab, setTab] = useState<"compare" | "chunks">("compare");
+  const d = cfg.data;
+  return (
+    <div className="mx-auto max-w-7xl px-8 py-8">
+      <PageHeader title="AI Playground" subtitle="Run one question through two pipelines side by side and see every step: retrieved passages, the exact prompt, tokens, cost and latency."
+        right={
+          <div className="flex rounded-lg border border-zinc-200 p-0.5 dark:border-zinc-700">
+            {([["compare", "Compare pipelines", FlaskConical], ["chunks", "Chunking lab", Scissors]] as const).map(([k, l, Icon]) => (
+              <button key={k} onClick={() => setTab(k)} className={clsx("flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm", tab === k ? "bg-indigo-600 text-white" : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800")}><Icon className="h-4 w-4" />{l}</button>
+            ))}
+          </div>
+        } />
+      {d?.offline_mode && (
+        <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          <b>Offline demo mode.</b> Answers come from an extractive mock and local hashing embeddings, so model, temperature and LLM-only answers are illustrative. Set <code>OPENAI_API_KEY</code> in <code>.env</code> for real generation.
+        </div>
+      )}
+      {cfg.error && <div className="text-sm text-rose-600">{cfg.error}</div>}
+      {d && (tab === "compare" ? <CompareLab d={d} /> : <ChunkLab d={d} />)}
+    </div>
+  );
+}
