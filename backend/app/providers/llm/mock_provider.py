@@ -23,6 +23,16 @@ _STOP = set(
 )
 
 
+LLM_ONLY_NOTE = (
+    "**Offline mode: there is no language model to ask.** This mock only quotes retrieved "
+    "documents, and LLM-only mode retrieves none, so it has nothing to say.\n\n"
+    "With a real model (set `OPENAI_API_KEY`), an LLM-only answer comes purely from training "
+    "data. General questions go fine, but the model has never seen BetterCallAI's internal "
+    "documents, so it either declines or invents plausible-sounding details (a hallucination). "
+    "Switch the mode to RAG to ground the answer in retrieved, permission-checked passages."
+)
+
+
 def _terms(text: str) -> set[str]:
     return {w for w in _WORD_RE.findall(text.lower()) if w not in _STOP and len(w) > 2}
 
@@ -40,6 +50,8 @@ class MockProvider(LLMProvider):
         question = q_match.group(1).strip() if q_match else user
         if "Suggest follow-up questions" in user:
             return self._followups(user)
+        if not q_match:  # Playground "LLM only": no retrieval, so no context at all
+            return LLM_ONLY_NOTE
         sources = _SOURCE_RE.findall(user)
         if not sources:
             return ("I don't have enough information in the available documents to answer "
@@ -76,6 +88,12 @@ class MockProvider(LLMProvider):
         qs = [f"What else does \"{t.strip()}\" cover?" for t in titles]
         qs += ["Which customers are most relevant to this?", "Who owns this internally?"]
         return "\n".join(qs[:3])
+
+    def complete(self, messages: list[ChatMessage], *, temperature: float | None = None,
+                 model: str | None = None) -> tuple[str, Usage]:
+        text = self._answer(messages)  # no simulated typing delay for non-streaming calls
+        return text, Usage(sum(estimate_tokens(m.content) for m in messages),
+                           estimate_tokens(text), True)
 
     def stream_chat(self, messages: list[ChatMessage], *, temperature: float | None,
                     result: StreamResult) -> Iterator[str]:

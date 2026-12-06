@@ -52,3 +52,88 @@ export interface SearchResponse {
   results: SearchResult[]; total_results: number; blocked_count: number;
   threshold: number; explanation: string; latency_ms: number;
 }
+
+// ---- Phase 3: Playground, Observability, Evals ----------------------------------
+export type PlaygroundMode = "rag" | "llm_only";
+export type Retrieval = "semantic" | "keyword" | "hybrid";
+
+export interface RunConfig {
+  mode: PlaygroundMode; retrieval: Retrieval; top_k: number;
+  threshold: number | null; temperature: number | null; model: string | null;
+  system_prompt: string | null;
+}
+
+export interface PlaygroundDefaults {
+  llm_provider: string; embedding_provider: string; embedding_model: string; offline_mode: boolean;
+  models: string[]; model: string; temperature: number; top_k: number; threshold: number;
+  system_prompt_rag: string; system_prompt_llm_only: string; chunk_size: number; chunk_overlap: number;
+}
+
+export interface PlaygroundSource extends Omit<Source, "similarity"> {
+  similarity: number | null; bm25: number | null; rrf: number | null;
+  semantic_rank: number | null; keyword_rank: number | null;
+}
+
+export interface PlaygroundResult {
+  question: string; persona: string; answer: string; insufficient_evidence: boolean;
+  sources: PlaygroundSource[]; blocked_count: number; below_threshold: number; llm_called: boolean;
+  prompt: { role: string; content: string }[];
+  usage: { prompt_tokens: number; completion_tokens: number; embedding_tokens: number; estimated: boolean };
+  cost_usd: number; latency: { retrieval_ms: number; llm_ms: number; total_ms: number };
+  config: RunConfig & { llm_provider: string; model: string; temperature: number; threshold: number };
+}
+
+export interface ChunkPreview {
+  document_id: string; title: string; chars: number; chunk_size: number; chunk_overlap: number;
+  indexed_chunks: number; indexed_settings: { chunk_size: number; chunk_overlap: number };
+  count: number; avg_chars: number;
+  chunks: { index: number; heading: string; text: string; chars: number }[];
+}
+
+export interface MetricGroup { key: string; requests: number; cost_usd: number; tokens: number; p50_ms: number | null; }
+
+export interface MetricsOverview {
+  days: number; since: string;
+  totals: {
+    requests: number; prompt_tokens: number; completion_tokens: number; embedding_tokens: number;
+    cost_usd: number; avg_cost_usd: number; p50_ms: number | null; p95_ms: number | null;
+    avg_retrieval_ms: number | null; avg_llm_ms: number | null; insufficient_rate: number;
+    blocked_rate: number; avg_top_similarity: number | null; estimated_share: number;
+  };
+  feedback: { up: number; down: number };
+  by_day: { date: string; requests: number; cost_usd: number; tokens: number; p50_ms: number | null; p95_ms: number | null }[];
+  by_kind: MetricGroup[]; by_persona: MetricGroup[]; by_model: MetricGroup[];
+  recent: {
+    created_at: string; kind: string; persona: string; llm_provider: string; llm_model: string;
+    retrieval_mode: string | null; prompt_tokens: number; completion_tokens: number;
+    embedding_tokens: number; tokens_estimated: number; cost_usd: number; retrieval_ms: number;
+    llm_ms: number; total_ms: number; chunks_retrieved: number; chunks_blocked: number;
+    top_similarity: number | null; insufficient_evidence: number;
+  }[];
+}
+
+export interface EvalQuestion {
+  id: string; persona: string; question: string; expected_answer_contains?: string[];
+  expected_documents?: string[]; forbidden_documents?: string[]; expect_insufficient?: boolean; note?: string;
+}
+
+export type EvalCheck = "retrieval_hit" | "citation" | "answer_contains" | "refusal" | "no_leak";
+
+export interface EvalSummary {
+  pass_rate: number; retrieval_hit_rate: number | null; citation_rate: number | null;
+  answer_contains_rate: number | null; refusal_rate: number | null; no_leak_rate: number | null;
+  leaks: number; avg_latency_ms: number; total_cost_usd: number; total_tokens: number;
+}
+
+export interface EvalResult {
+  id: string; persona: string; question: string; note?: string; answer: string;
+  checks: Partial<Record<EvalCheck, boolean>>; passed: boolean; insufficient_evidence: boolean;
+  retrieved: { document_id: string; title: string; cited: boolean }[]; expected_documents: string[];
+  latency_ms: number; cost_usd: number; tokens: number;
+}
+
+export interface EvalRun {
+  id: string; label: string; config: PlaygroundResult["config"]; llm_provider: string; llm_model: string;
+  embedding_provider: string; total: number; passed: number; summary: EvalSummary; created_at: string;
+  results?: EvalResult[];
+}

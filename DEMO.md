@@ -59,9 +59,33 @@ ask the assistant about it. Delete it and ask again → insufficient evidence.
    confidential finance documents disappear and an amber chip says how many matches were hidden.
 5. Click a result title → the document opens with the matching passage highlighted.
 
+## 9. AI Playground: what RAG actually adds (4 min)
+1. AI Playground → preset **LLM only vs RAG**, question *What discount can an account executive
+   approve without additional sign-off?* → **Run both**. With a real model, A answers generically
+   or guesses; B cites the pricing policy. (Offline, A explains that there's nothing to answer from.)
+2. In B, expand **Exact prompt sent to the model**: the system prompt, then the `<source>` blocks,
+   then the question. Talking point: *RAG is just careful prompt construction.*
+3. Point at the token counts: almost all tokens are input (the retrieved context). Drag **Top K**
+   from 5 to 15 and re-run: cost and latency go up, the answer rarely improves.
+4. Preset **Strict vs loose threshold** with *What is the capital of France?*: strict skips the
+   LLM entirely (insufficient evidence); loose sends irrelevant passages.
+5. Switch the header persona to **Sales Representative** and run *What was Q3 FY2026 revenue
+   versus plan?*: the lock icon shows passages were withheld, and they never appear in the prompt.
+6. **Chunking lab**: pick the PTO policy, drag chunk size down to 300 and watch the count rise.
+
+## 10. Observability and evals: running it like a product (3 min)
+1. **Observability**: requests, cost, p50/p95 latency, refusal rate, and how often access control
+   kicked in, split by source (Assistant / Playground / Evals), model and persona. Talking point:
+   *metrics carry no question or answer text, so operators can see them safely.*
+2. **Evaluations** → **RAG · semantic**, then **LLM only**. Compare pass rates; open a failed
+   question to see the answer and which documents were retrieved. The green **No permission
+   leaks** badge is the check that must never fail.
+3. Talking point: *every prompt, model or chunking change gets re-run against the eval set before
+   it ships; in production this runs in CI with hundreds of questions.*
+
 ## Enterprise talking points
 - Modular providers: swap OpenAI for Anthropic/Gemini/local models, Chroma for pgvector.
-- Observability already logs latency, tokens, cost, blocked chunks and insufficient-evidence
-  rate per request (dashboard in Phase 3).
+- Observability logs latency, tokens, cost, blocked chunks and insufficient-evidence rate per
+  request, and evals turn quality into numbers you can track release over release.
 - Connectors vs MCP: ingestion pipelines vs live tool use — different security models.
 - Search and the assistant share one permission layer; neither trusts the frontend.

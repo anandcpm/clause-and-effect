@@ -9,7 +9,8 @@ Each section: **what it is · why it matters · how it works here · how enterpr
 - **Why:** The model has never seen BetterCallAI's discount policy or Q3 numbers. Without RAG it
   will either refuse or, worse, invent a plausible answer ("hallucinate").
 - **Here:** Ask "What discount can I approve?" — the answer cites the Sales Pricing policy [n].
-  The AI Playground (Phase 3) will show the LLM-only answer side by side.
+  In the AI Playground, use the **LLM only vs RAG** preset to see both answers side by side,
+  and open **Exact prompt sent to the model** to see the context RAG adds.
 - **Enterprise:** Same idea, plus hybrid search, re-ranking, query rewriting, freshness signals.
 - **Tradeoff:** RAG answers are only as good as retrieval. Wrong chunks in → wrong answer out.
 
@@ -21,6 +22,8 @@ Each section: **what it is · why it matters · how it works here · how enterpr
   overlaps chunks by ~150 characters so facts on a boundary aren't cut in half.
 - **Enterprise:** Structure-aware parsing (tables, slides), semantic chunking, parent/child chunks.
 - **Tradeoff:** Small chunks = precise but lose context; big chunks = context but noisy and costly.
+- **Try it:** Playground → **Chunking lab**. Drag chunk size and overlap and watch the chunk count
+  change; highlighted text is the overlap repeated from the previous chunk.
 
 ## 3. Embeddings and vector search
 - **What:** An embedding turns text into a list of numbers (a vector) so that texts with similar
@@ -97,7 +100,32 @@ backend detects and flags (amber banner in the UI, counted in metrics).
 Tokens are word-pieces (~4 characters). You pay per input token (prompt + retrieved context)
 and output token. Each answer shows retrieval time, LLM time, tokens and estimated cost
 (pricing is configured in `.env`; offline mode shows estimates and $0).
+Notice that in RAG almost all tokens are *input*: the retrieved passages are re-sent with every
+question, so Top K is also a cost knob. Per-model prices live in
+`backend/app/observability/pricing.py`. The **Observability** page aggregates all of this, and
+reports latency as p50 (typical) and p95 (the slow tail one request in twenty exceeds): averages
+hide the slow requests users actually complain about.
 
 ## 12. Streaming (SSE)
 The answer is sent token-by-token over Server-Sent Events so the first words appear in well
 under a second, even if the full answer takes several.
+
+## 13. Evaluations ("evals")
+- **What:** A fixed set of questions with known-good outcomes, replayed through the pipeline and
+  scored automatically, so a change (new model, chunk size, Top K, prompt) can be judged with
+  numbers instead of vibes.
+- **Here:** `data/eval/questions.json` holds 10 questions, each run as a specific persona. The
+  Evaluations page scores five checks: *retrieval hit* (the right document was found),
+  *citation* (the answer cites it), *answer contains* (expected facts like "15%" appear),
+  *refusal* (unanswerable questions get "not enough information"), and *no leak* (no restricted
+  document reached the model). Run **RAG · semantic** and **LLM only** to see what retrieval adds.
+- **Things to notice:** keyword retrieval has no similarity threshold, so it almost always finds
+  *something* and rarely refuses; that's why its refusal rate is lower. In offline mode the
+  "answer" check is weak because the mock only quotes sentences; with a real model it measures
+  correctness much better.
+- **Enterprise:** hundreds of questions per domain, LLM-as-judge for groundedness and
+  helpfulness (with human spot checks), evals in CI so a prompt change can't silently regress
+  quality, and permission-leak suites run for every role.
+- **Tradeoff:** string checks are cheap and deterministic but brittle ("$48.2M" vs "48.2
+  million"); LLM judges are flexible but cost money and can themselves be wrong.
+

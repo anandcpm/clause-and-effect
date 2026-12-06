@@ -17,14 +17,21 @@
   hybrid (Reciprocal Rank Fusion), "Compare all" side-by-side view
 - ✅ Filters by department, document type, source; highlighted excerpts; one result per document
 - ✅ Search enforces the same permissions as the assistant; hidden matches shown as a count
-- ⬜ (carried to Phase 3) Optional hybrid retrieval for the assistant, A/B-tested in the Playground
+- ✅ Hybrid retrieval available in the Playground and evals (the Assistant stays semantic)
 
-## ⬜ Phase 3 — AI learning and observability
-- AI Playground: LLM-only vs RAG, keyword vs semantic, live knobs (model, temperature, chunk
-  size/overlap, Top K, threshold, system prompt), context viewer, tokens, cost, latency
-- Observability dashboard (data already logged in `ai_requests` and `feedback`)
-- Evaluation runner over `data/eval/questions.json`: retrieval hit rate, citation accuracy,
-  answer keyword checks, permission-leak checks; LLM-as-judge groundedness later
+## ✅ Phase 3 — AI learning and observability (done)
+- ✅ AI Playground: two configurable pipelines side by side (LLM only vs RAG; semantic, keyword
+  or hybrid retrieval), knobs for model, temperature, Top K, threshold and system prompt, presets,
+  retrieved-context viewer with scores and ranks, the exact prompt, tokens, cost, latency split
+- ✅ Chunking lab: re-chunk any permitted document with a different size/overlap (preview only)
+- ✅ Observability dashboard over `ai_requests` + `feedback`: KPIs, daily requests and cost,
+  retrieval vs LLM time, breakdowns by source/model/persona, recent requests (metadata only)
+- ✅ Per-model price table (`observability/pricing.py`); requests tagged chat/playground/eval
+- ✅ Evaluation runner over `data/eval/questions.json`: retrieval hit, citation, answer contains,
+  refusal and no-leak checks; run history and per-question drill-down
+- ⬜ LLM-as-judge groundedness scoring; eval runs as a background job; CI eval gate
+- ⬜ Optional hybrid retrieval for the Assistant itself, once evals show it helps with real
+  embeddings
 
 ## ⬜ Phase 4 — Enterprise extensibility
 - Live connectors via `connectors/base.py` (Drive, Slack, Jira, Confluence, GitHub, Salesforce, Gong)

@@ -69,6 +69,8 @@ CREATE TABLE IF NOT EXISTS ai_requests (
     chunks_blocked INTEGER,
     top_similarity REAL,
     insufficient_evidence INTEGER,
+    kind TEXT DEFAULT 'chat',
+    retrieval_mode TEXT,
     created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS feedback (
@@ -90,6 +92,21 @@ CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
     title, heading, text,
     tokenize = 'porter unicode61'
 );
+-- Evaluation runs (Phase 3): one row per run; per-question results stored as JSON.
+CREATE TABLE IF NOT EXISTS eval_runs (
+    id TEXT PRIMARY KEY,
+    label TEXT,
+    config TEXT NOT NULL,
+    llm_provider TEXT,
+    llm_model TEXT,
+    embedding_provider TEXT,
+    total INTEGER NOT NULL,
+    passed INTEGER NOT NULL,
+    summary TEXT NOT NULL,
+    results TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_requests_created ON ai_requests(created_at);
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id);
 CREATE INDEX IF NOT EXISTS idx_views_persona ON document_views(persona, viewed_at);
 """
@@ -101,6 +118,15 @@ class Database:
         path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as c:
             c.executescript(SCHEMA)
+            self._migrate(c)
+
+    @staticmethod
+    def _migrate(c: sqlite3.Connection) -> None:
+        """Add columns introduced after a database was first created (Phase 3)."""
+        cols = {r[1] for r in c.execute("PRAGMA table_info(ai_requests)")}
+        for name, ddl in (("kind", "TEXT DEFAULT 'chat'"), ("retrieval_mode", "TEXT")):
+            if name not in cols:
+                c.execute(f"ALTER TABLE ai_requests ADD COLUMN {name} {ddl}")
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:

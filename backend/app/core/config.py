@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.1
     llm_aux_model: str = "gpt-4.1-mini"
     embedding_model: str = "text-embedding-3-small"
+    # Models offered in the Playground model picker (OpenAI mode only)
+    playground_models: str = "gpt-4.1-mini,gpt-4.1-nano,gpt-4.1,gpt-4o-mini"
 
     # Pricing (USD per 1M tokens)
     llm_price_input_per_1m: float = 0.40
@@ -78,6 +80,11 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def playground_model_list(self) -> list[str]:
+        models = [m.strip() for m in self.playground_models.split(",") if m.strip()]
+        return list(dict.fromkeys([self.llm_model, *models]))
 
     @property
     def sqlite_path(self) -> Path:

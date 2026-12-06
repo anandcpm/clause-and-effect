@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { BarChart3, BookOpen, Database, FlaskConical, Home, MessageSquare, Moon, Search, Sparkles, Sun, Trophy } from "lucide-react";
+import { BarChart3, BookOpen, ClipboardCheck, Database, FlaskConical, Home, MessageSquare, Moon, Search, Sparkles, Sun, Trophy } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { api } from "../lib/api";
@@ -8,15 +8,16 @@ import { Logo } from "./Logo";
 import { PersonaSwitcher } from "./PersonaSwitcher";
 import { PhaseBadge } from "./ui";
 
-const NAV = [
+const NAV: { to: string; label: string; icon: typeof Home; live?: boolean; phase?: number }[] = [
   { to: "/", label: "Home", icon: Home, live: true },
   { to: "/assistant", label: "AI Assistant", icon: MessageSquare, live: true },
   { to: "/search", label: "Enterprise Search", icon: Search, live: true },
   { to: "/knowledge", label: "Knowledge Hub", icon: BookOpen, live: true },
   { to: "/stories", label: "Customer Stories", icon: Trophy, live: true },
   { to: "/sources", label: "Data Sources", icon: Database, live: true },
-  { to: "/playground", label: "AI Playground", icon: FlaskConical, phase: 3 },
-  { to: "/admin", label: "Admin & Observability", icon: BarChart3, phase: 3 },
+  { to: "/playground", label: "AI Playground", icon: FlaskConical, live: true },
+  { to: "/observability", label: "Observability", icon: BarChart3, live: true },
+  { to: "/evals", label: "Evaluations", icon: ClipboardCheck, live: true },
 ];
 
 function ThemeToggle() {
@@ -55,7 +56,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </nav>
         <div className="m-3 rounded-lg border border-zinc-200 p-3 text-[11px] leading-relaxed text-zinc-500 dark:border-zinc-800">
           <div className="mb-1 flex items-center gap-1 font-medium text-zinc-700 dark:text-zinc-300"><Sparkles className="h-3 w-3" />Demo environment</div>
-          All company data is <b>synthetic</b>. Access control is <b>simulated</b>. Items marked P3 are planned.
+          All company data is <b>synthetic</b>. Access control is <b>simulated</b>.
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
