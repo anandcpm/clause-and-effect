@@ -11,6 +11,7 @@ DOC_TYPES = [
     "Customer Success Story", "Case Study", "Sales Win Summary", "Competitive Battlecard",
     "Product Requirements", "Product Documentation", "Internal Policy", "Meeting Notes",
     "Architecture Document", "FAQ", "Onboarding Guide", "Playbook", "Report",
+    "Agreement", "Correspondence", "Legal Memorandum", "Evidence", "Case Timeline",
 ]
 
 SUGGESTIONS = {
@@ -37,6 +38,13 @@ SUGGESTIONS = {
         "Which customer stories best show ROI for small businesses?",
         "What are the biggest risks discussed at the last board meeting?",
         "How does the 2027 merit cycle budget work?",
+    ],
+    "counsel_acme": [
+        "Summarize the ACME contract dispute with Kestrel.",
+        "Review the commercial contract dispute and recommend the strongest legal strategy to win the case.",
+        "What remedies does the Master Services Agreement give ACME?",
+        "What are the biggest risks in ACME's position?",
+        "What are the recommended next steps and deadlines?",
     ],
 }
 
@@ -75,14 +83,16 @@ def personas():
     return [
         {"id": p.id, "name": p.name, "title": p.title, "avatar": p.avatar,
          "departments": list(p.departments), "can_view_confidential": p.can_view_confidential,
-         "description": p.description}
+         "description": p.description, "client": p.client}
         for p in PERSONAS.values()
     ]
 
 
 @router.get("/meta")
 def meta():
-    return {"departments": DEPARTMENTS, "sensitivities": SENSITIVITIES, "doc_types": DOC_TYPES}
+    # Privileged matter files come from the client's matter workspace, not from uploads.
+    return {"departments": DEPARTMENTS, "doc_types": DOC_TYPES,
+            "sensitivities": [s for s in SENSITIVITIES if s != "privileged"]}
 
 
 @router.get("/suggestions")

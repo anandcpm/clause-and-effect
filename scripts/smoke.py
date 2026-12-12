@@ -7,7 +7,7 @@
 Signs in, then checks health, sign-in, permissions, guardrails, enterprise ranking, the
 Assistant and read-only mode. Standard library only. The password comes from
 SMOKE_PASSWORD, else from .env.qa for a localhost URL, else a hidden prompt; it is never
-printed. Model-calling checks make four model calls (well under one cent); pass
+printed. Model-calling checks make at most five model calls (well under one cent); pass
 --no-llm to skip them. The Assistant conversation it creates is deleted at the end.
 """
 from __future__ import annotations
@@ -26,6 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 STALE = "seed_sales-discount-policy-2025-superseded"
 CURRENT = "seed_sales-pricing-discount-policy"
+NOVA_MEMO = "seed_matter-nova-ip-analysis-memo"
+ACME_MEMO = "seed_matter-acme-legal-memo"
 
 
 class Client:
@@ -139,13 +141,26 @@ def run(url: str, llm: bool) -> int:
               f"{h.get('documents')} documents, {h.get('chunks')} chunks")
     rep.check("daily AI budget not used up", not h.get("budget_exhausted"))
     _, personas = c.call("GET", "/api/personas")
-    rep.check("personas load", isinstance(personas, list) and len(personas) == 4,
+    rep.check("personas load", isinstance(personas, list) and len(personas) == 5,
               f"{len(personas or [])} personas")
     status, _ = c.call("DELETE", "/api/documents/smoke-test-no-such-document")
     if h.get("document_changes") is False:
         rep.check("Knowledge Hub is read-only", status == 403, f"HTTP {status}")
     else:
         rep.info("Knowledge Hub", f"editable (document changes allowed), HTTP {status}")
+
+    print("\nClient ethical wall")
+    status, _ = c.call("GET", f"/api/documents/{ACME_MEMO}", persona="counsel_acme")
+    rep.check("Legal Counsel opens their own client's matter file", status == 200, f"HTTP {status}")
+    walled = [c.call("GET", f"/api/documents/{NOVA_MEMO}", persona=p)[0]
+              for p in ("counsel_acme", "executive")]
+    rep.check("another client's file is 404 for counsel and executives", walled == [404, 404],
+              f"HTTP {walled}")
+    _, docs = c.call("GET", "/api/documents", persona="counsel_acme")
+    mine = (docs or {}).get("documents", [])
+    rep.check("ACME's counsel lists only ACME matter files",
+              len(mine) == 5 and all(d.get("client") == "ACME" for d in mine),
+              f"{len(mine)} documents")
 
     print("\nGuardrails and permissions")
     ent = {"ranking": "enterprise", "guardrails": True, "cache": False}
@@ -165,6 +180,15 @@ def run(url: str, llm: bool) -> int:
         rep.check("confidential documents withheld from Sales Rep",
                   r.get("blocked_count", 0) > 0 and not leaked,
                   f"{r.get('blocked_count')} withheld, {len(leaked)} leaked")
+
+        _, r = c.call("POST", "/api/playground/run", {
+            "question": "Summarize Nova Software's case against Quillon and the damages claimed",
+            **ent}, persona="counsel_acme")
+        leaked = [s["document_id"] for s in r.get("sources", [])
+                  if not s["document_id"].startswith("seed_matter-acme")]
+        rep.check("another client's matter is invisible to ACME's counsel",
+                  not leaked and "privileged" not in str(r.get("governance")),
+                  f"{len(leaked)} leaked")
 
         print("\nEnterprise ranking")
         _, r = c.call("POST", "/api/playground/run", {
@@ -197,7 +221,7 @@ def run(url: str, llm: bool) -> int:
         except ValueError:
             pass
         print(f"\nThe server rate-limited this run, so some checks could not complete: {detail}"
-              "\nEach run uses 4 model calls of your IP's per-minute limit and 1 failed "
+              "\nEach run uses up to 5 model calls of your IP's per-minute limit and 1 failed "
               "sign-in (of 10 per 15 minutes). Wait, then rerun.")
     print(f"\n{'All checks passed' if not rep.failed else f'{rep.failed} check(s) failed'}"
           f" in {time.time() - t0:.1f}s")

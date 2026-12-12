@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     log_level: str = "INFO"
     log_sensitive_content: bool = False
-    auto_seed: bool = True  # seed the demo dataset on startup if the database is empty
+    auto_seed: bool = True  # on startup: seed an empty database; add new or edited seed docs
     max_upload_mb: int = 15
     # Built React app to serve from FastAPI (the single-container / cloud deployment).
     # Ignored when the folder has no index.html, e.g. in local dev where Vite serves the UI.

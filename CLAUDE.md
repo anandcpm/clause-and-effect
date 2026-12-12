@@ -18,7 +18,11 @@ FastAPI (Python 3.12, uv) · ChromaDB (local persistent) · SQLite (plain `sqlit
 3. **Composition root** is `app/deps.py`. It is the only place that chooses implementations.
 4. **Permissions enforced in the backend, twice**: a Chroma `where` filter *and* a Python
    `can_access()` re-check of every hit. Restricted text must never reach the LLM or the client.
-   Only a *count* of withheld chunks is surfaced.
+   Only a *count* of withheld chunks is surfaced. **Client ethical walls**: `privileged`
+   documents carry a `client` and are readable only by the Legal Counsel persona for that client
+   (`Persona.client`); client-scoped personas read nothing else; executives are outside the
+   wall; walled documents are never counted as withheld and 404 like missing ones
+   (`policy.counts_as_withheld`). Matter files come only from seed data, never uploads.
 5. **Retrieved text is untrusted**: wrapped in `<source>` tags, tag-like text neutralised
    (`rag/prompts.sanitize`), system prompt says sources are data, not instructions.
 6. **Offline mode**: `mock` LLM (extractive) + `local` hashing embeddings when no API key. Keeps
@@ -57,8 +61,8 @@ FastAPI (Python 3.12, uv) · ChromaDB (local persistent) · SQLite (plain `sqlit
     `DAILY_BUDGET_USD` cap with mock fallback; `ALLOW_DOCUMENT_CHANGES=false` = read-only
     Knowledge Hub. All off by default. Single instance only (in-memory limiter and cache).
 15. Synthetic data is Markdown with YAML front matter in `data/seed/documents`; metadata in the
-    front matter (department, doc_type, sensitivity, source, customers, products, lifecycle,
-    superseded_by) flows into
+    front matter (department, doc_type, sensitivity, client, source, customers, products,
+    lifecycle, superseded_by) flows into
     SQLite and Chroma metadata.
 
 ## Conventions
@@ -73,7 +77,8 @@ FastAPI (Python 3.12, uv) · ChromaDB (local persistent) · SQLite (plain `sqlit
 `make dev` · `make test` · `make reset` · backend tests: `cd backend && uv run pytest`.
 
 ## Phase status
-Phases 1–3 complete (assistant, ingestion, Knowledge Hub, personas, Enterprise Search, AI
+Legal Counsel persona (ACME only) with client ethical walls (3 matters, `matter-*.md`).
+Startup seeding adds new or edited seed documents. Phases 1–3 complete (assistant, ingestion, Knowledge Hub, personas, Enterprise Search, AI
 Playground, Observability, Evaluations) plus the enterprise context layer (ranking signals,
 guardrails, governance/audit). Phase 4 started with cloud hosting on Render (DEPLOY.md).
 Next: connectors, MCP, GraphRAG, agents.

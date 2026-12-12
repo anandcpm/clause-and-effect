@@ -27,6 +27,8 @@ def normalize(question: str) -> str:
 
 
 def access_scope(persona: Persona) -> str:
+    if persona.client:
+        return f"client:{persona.client}"
     return "all" if persona.can_view_confidential else ",".join(sorted(persona.departments))
 
 

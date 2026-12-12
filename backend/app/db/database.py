@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS documents (
     doc_type TEXT NOT NULL,
     source TEXT NOT NULL,
     sensitivity TEXT NOT NULL DEFAULT 'department',
+    client TEXT NOT NULL DEFAULT '',
     author TEXT,
     doc_date TEXT,
     customers TEXT DEFAULT '[]',
@@ -141,7 +142,8 @@ class Database:
         """Add columns introduced after a database was first created."""
         added = {
             "ai_requests": (("kind", "TEXT DEFAULT 'chat'"), ("retrieval_mode", "TEXT")),
-            "documents": (("lifecycle", "TEXT DEFAULT 'current'"), ("superseded_by", "TEXT")),
+            "documents": (("lifecycle", "TEXT DEFAULT 'current'"), ("superseded_by", "TEXT"),
+                          ("client", "TEXT NOT NULL DEFAULT ''")),
             "conversations": (("owner", "TEXT NOT NULL DEFAULT ''"),),
         }
         for table, columns in added.items():

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from app.db.repository import Repository
 from app.permissions.personas import Persona
-from app.permissions.policy import can_access, vector_filter
+from app.permissions.policy import access_sql, can_access, counts_as_withheld, vector_filter
 from app.providers.embeddings.base import EmbeddingProvider
 from app.providers.vectorstore.base import VectorStore
 
@@ -107,11 +107,7 @@ class SearchService:
     # ---- access-control helpers ---------------------------------------------------
     @staticmethod
     def _access_sql(persona: Persona) -> tuple[str, list]:
-        if persona.can_view_confidential:
-            return "", []
-        marks = ",".join("?" * len(persona.departments))
-        return (f" AND (d.sensitivity = 'company' OR (d.sensitivity = 'department' "
-                f"AND d.department IN ({marks})))", list(persona.departments))
+        return access_sql(persona, "d")
 
     @staticmethod
     def _filter_sql(f: SearchFilters) -> tuple[str, list]:
@@ -145,7 +141,7 @@ class SearchService:
             unrestricted = self.repo.keyword_search(match, f_sql, f_par, n)
             meta = {r["document_id"]: r for r in unrestricted}
             blocked = {d for d in self._top_docs([r["document_id"] for r in unrestricted], limit)
-                       if not can_access(persona, meta[d])}
+                       if counts_as_withheld(persona, meta[d])}
         return rows, blocked
 
     def _semantic(self, q: str, persona: Persona, f: SearchFilters,
@@ -155,7 +151,7 @@ class SearchService:
         rows = [{"chunk_id": h.id, "document_id": h.metadata["document_id"],
                  "chunk_index": h.metadata.get("chunk_index"), "heading": h.metadata.get("heading"),
                  "text": h.text, "similarity": h.similarity, **{k: h.metadata.get(k) for k in (
-                     "title", "department", "doc_type", "source", "sensitivity")}}
+                     "title", "department", "doc_type", "source", "sensitivity", "client")}}
                 for h in hits if h.similarity >= self.threshold and can_access(persona, h.metadata)]
         blocked: set[str] = set()
         if vector_filter(persona) is not None:
@@ -163,7 +159,7 @@ class SearchService:
                             if h.similarity >= self.threshold]
             meta = {h.metadata["document_id"]: h.metadata for h in unrestricted}
             blocked = {d for d in self._top_docs([h.metadata["document_id"] for h in unrestricted],
-                                                 limit) if not can_access(persona, meta[d])}
+                                                 limit) if counts_as_withheld(persona, meta[d])}
         return rows, blocked
 
     # ---- public API -----------------------------------------------------------------

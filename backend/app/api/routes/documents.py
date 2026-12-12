@@ -5,7 +5,7 @@ from fastapi import (APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcept
 from app.deps import Container, current_persona, get_container
 from app.ingestion.extractors import SUPPORTED, UnsupportedFileType
 from app.permissions.personas import Persona
-from app.permissions.policy import can_access
+from app.permissions.policy import can_access, counts_as_withheld
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 STORY_TYPES = {"Customer Success Story", "Case Study", "Sales Win Summary"}
@@ -23,7 +23,9 @@ def _writable(c: Container) -> None:
 
 def _get_or_404(c: Container, persona: Persona, doc_id: str) -> dict:
     doc = c.repo.get_document(doc_id)
-    if not doc:
+    # Another client's matter file gets the same 404 as a missing one: its existence is
+    # privileged too. Other restricted documents say why access was refused.
+    if not doc or (not can_access(persona, doc) and not counts_as_withheld(persona, doc)):
         raise HTTPException(404, "Document not found")
     if not can_access(persona, doc):
         raise HTTPException(403, f"{persona.title} does not have access to this document "
@@ -40,8 +42,8 @@ def list_documents(department: str | None = None, doc_type: str | None = None,
         docs = [d for d in docs if d["department"] == department]
     if doc_type:
         docs = [d for d in docs if d["doc_type"] == doc_type]
-    total = len(c.repo.list_documents())
-    return {"documents": docs, "hidden_count": total - len(_visible(c, persona))}
+    hidden = sum(counts_as_withheld(persona, d) for d in c.repo.list_documents())
+    return {"documents": docs, "hidden_count": hidden}
 
 
 @router.get("/recent")

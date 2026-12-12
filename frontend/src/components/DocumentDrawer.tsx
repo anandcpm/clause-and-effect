@@ -41,7 +41,7 @@ export function DocumentDrawerProvider({ children }: { children: ReactNode }) {
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
                     <span className="chip">{doc.department}</span>
                     <SensitivityBadge value={doc.sensitivity} />
-                    <span>{doc.source}</span>·<span>{doc.author}</span>·<span>{fmtDate(doc.doc_date)}</span>
+                    {doc.client && <><span className="font-medium text-violet-700 dark:text-violet-300">Client: {doc.client}</span>·</>}<span>{doc.source}</span>·<span>{doc.author}</span>·<span>{fmtDate(doc.doc_date)}</span>
                   </div>
                 )}
               </div>

@@ -5,7 +5,7 @@ import time
 from dataclasses import dataclass, field
 
 from app.permissions.personas import Persona
-from app.permissions.policy import can_access, vector_filter
+from app.permissions.policy import can_access, counts_as_withheld, vector_filter
 from app.providers.embeddings.base import EmbeddingProvider
 from app.providers.vectorstore.base import VectorHit, VectorStore
 
@@ -43,15 +43,14 @@ class Retriever:
 
         # Transparency: how many *relevant* chunks did access control hide? Only a count is
         # kept; restricted text is discarded here and never reaches the LLM or the client.
+        # Other clients' matter files are not counted at all (see counts_as_withheld).
         blocked = 0
         by_level: dict[str, int] = {}
-        if vector_filter(persona) is not None:
-            unrestricted = self.store.query(q_vec, top_k)
-            for h in unrestricted:
-                if h.similarity >= threshold and not can_access(persona, h.metadata):
-                    blocked += 1
-                    level = h.metadata.get("sensitivity", "department")
-                    by_level[level] = by_level.get(level, 0) + 1
+        for h in self.store.query(q_vec, top_k):
+            if h.similarity >= threshold and counts_as_withheld(persona, h.metadata):
+                blocked += 1
+                level = h.metadata.get("sensitivity", "department")
+                by_level[level] = by_level.get(level, 0) + 1
 
         return RetrievalResult(
             hits=hits, below_threshold=weak, blocked_count=blocked, threshold=threshold,

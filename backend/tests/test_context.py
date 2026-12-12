@@ -102,6 +102,10 @@ def test_grounding_and_legal_disclaimer():
                                              True, True, False)
     assert answer.endswith(guardrails.UPL_NOTE.strip()[-40:])
     assert any(c.name == "legal_advice" and c.action == "disclaimer" for c in checks)
+    _, checks = guardrails.check_output("Answer text here. [1]",
+                                        "Can my customer be fined if they skip their annual report?",
+                                        True, True, False)
+    assert any(c.name == "legal_advice" and c.action == "disclaimer" for c in checks)
 
 
 # ---- governance ---------------------------------------------------------------------
