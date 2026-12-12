@@ -21,7 +21,7 @@ flowchart TB
   subgraph FE["Frontend · React 19 + TypeScript + Vite + Tailwind"]
     direction LR
     gate["Access gate<br/>shared demo password"]
-    persona["Persona switcher<br/>Executive · Sales Rep<br/>CSM · Eng Manager"]
+    persona["Persona switcher<br/>Executive · Sales Rep · CSM<br/>Eng Manager · Legal Counsel"]
     pages["Pages<br/>Assistant · Search · Better Call AI<br/>Knowledge Hub · Observability · Evals"]
     apiClient["lib/api.ts<br/>the only place that<br/>calls the server"]
     gate --> pages
@@ -70,7 +70,7 @@ checking, two small databases on disk hold the knowledge, and OpenAI writes the 
 |---|---|
 | **Access gate** (`AccessGate.tsx`) | Shows the sign-in screen when the server asks for the demo password. |
 | **Layout** (`Layout.tsx`) | Sidebar navigation on desktop; a slide-in menu (☰) on phones. Shows the QA badge and "offline mode" chip. |
-| **Persona switcher** | Lets you act as an Executive, Sales Rep, Customer Success Manager or Engineering Manager. Each persona sees different documents. |
+| **Persona switcher** | Lets you act as an Executive, Sales Rep, Customer Success Manager, Engineering Manager, or Legal Counsel for ACME, who sees only ACME's matter files. Each persona sees different documents. |
 | **Pages** | Assistant (chat), Enterprise Search, Better Call AI (A vs B comparison), Knowledge Hub, Data Sources, Observability, Evaluations, Customer Stories. |
 | **`lib/api.ts`** | The single doorway to the server. Every request goes through it and carries the chosen persona. |
 
@@ -165,7 +165,8 @@ Two safety ideas run through this flow:
 
 - **Permissions are checked twice** (in the database query and again in Python), so
   restricted text never reaches the AI or the browser. You only see *how many* documents were
-  withheld.
+  withheld. Client matter files sit behind an **ethical wall**: only that client's Legal
+  Counsel can read them, and they are never even counted for anyone else.
 - **Documents are treated as data, not instructions.** Retrieved text is wrapped and cleaned
   so a document can't tell the AI to ignore its rules.
 
@@ -182,8 +183,8 @@ flowchart LR
   --> store[("Store<br/>vectors → ChromaDB<br/>text + keyword index → SQLite")]
 ```
 
-On PROD the Knowledge Hub is **read-only**, so visitors can't add or remove documents; the 45
-synthetic seed documents load automatically on first start.
+On PROD the Knowledge Hub is **read-only**, so visitors can't add or remove documents; the 60
+synthetic seed documents load automatically, and any new ones are added at startup.
 
 ---
 
@@ -228,7 +229,7 @@ flowchart LR
 | Vector database | **ChromaDB, on local disk** | No extra service to run; supports metadata filters used for permissions. |
 | App database | **SQLite** | One file, zero setup; also provides keyword search (FTS5) for hybrid search. |
 | Language model | **OpenAI gpt-4.1-mini** | Good quality at low cost (about $0.40 / $1.60 per million tokens in/out). |
-| Embeddings | **OpenAI text-embedding-3-small** | Cheap and strong enough for a 45-document corpus. |
+| Embeddings | **OpenAI text-embedding-3-small** | Cheap and strong enough for a 60-document corpus. |
 | Offline mode | **Mock LLM + local hashing embeddings** | Runs and tests without an API key or cost; also the fallback once the daily budget is spent. |
 | Streaming | **Server-Sent Events** | Simple one-way stream from server to browser; words appear as they're written. |
 | Packaging | **One Docker container** | Frontend and backend ship together, so QA and PROD run the same image. |

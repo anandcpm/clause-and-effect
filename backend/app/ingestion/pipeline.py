@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from app.db.repository import Repository, new_id, now_iso
-from app.permissions.personas import DEPARTMENTS, SENSITIVITIES
+from app.permissions.personas import CLIENTS, DEPARTMENTS, SENSITIVITIES
 from app.providers.embeddings.base import EmbeddingProvider
 from app.providers.vectorstore.base import VectorRecord, VectorStore
 
@@ -52,6 +52,15 @@ class IngestionPipeline:
             raise ValueError(f"Unknown department '{department}'")
         if sensitivity not in SENSITIVITIES:
             raise ValueError(f"Unknown sensitivity '{sensitivity}'")
+        client = str(meta.get("client") or "")
+        if (sensitivity == "privileged") != bool(client):
+            raise ValueError("Privileged documents need a client, and only they may have one")
+        if client and client not in CLIENTS:
+            raise ValueError(f"Unknown client '{client}'")
+        if client and not is_seed:
+            # Matter files come from the client's matter workspace (the seed set here), never
+            # from uploads: an upload must not be able to plant text in a client's matter.
+            raise ValueError("Client matter files cannot be uploaded")
         doc = {
             "id": doc_id or meta.get("id") or new_id("d_"),
             "title": meta.get("title") or _title_from(text, filename),
@@ -61,6 +70,7 @@ class IngestionPipeline:
             "doc_type": meta.get("doc_type", "Document"),
             "source": meta.get("source", "Local Upload"),
             "sensitivity": sensitivity,
+            "client": client,
             "author": meta.get("author"),
             "doc_date": str(meta.get("date")) if meta.get("date") else None,
             "customers": meta.get("customers") or [],
@@ -97,6 +107,7 @@ class IngestionPipeline:
                         "heading": c.heading, "department": doc["department"],
                         "doc_type": doc["doc_type"], "source": doc["source"],
                         "sensitivity": doc["sensitivity"], "filename": doc["filename"],
+                        "client": doc.get("client") or "",
                     },
                 )
                 for c, v in zip(chunks, vectors)

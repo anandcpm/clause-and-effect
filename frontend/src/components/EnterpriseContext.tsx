@@ -42,7 +42,7 @@ export function PipelineTrace({ r, persona }: { r: PlaygroundResult; persona?: P
   const guardTone = (c: GuardrailCheck[]) => (r.config.guardrails || c.some((x) => x.triggered) ? toneOf(c) : "off");
   const skipped = r.blocked || !rag;
   const stages: { name: string; tone: Tone; detail: ReactNode }[] = [
-    { name: "Identity", tone: "pass", detail: persona ? `${persona.title} · ${persona.can_view_confidential ? "all departments + confidential" : `${persona.departments.length} departments`}` : r.persona },
+    { name: "Identity", tone: "pass", detail: persona ? `${persona.title} · ${persona.client ? `${persona.client} matter files only` : persona.can_view_confidential ? "all departments + confidential" : `${persona.departments.length} departments`}` : r.persona },
     { name: "Input guardrails", tone: guardTone(input), detail: summary(input, r.config.guardrails ? "No PII or injection found" : "Monitor only: nothing found") },
     { name: "Permission-aware retrieval", tone: skipped ? "off" : r.blocked_count ? "acted" : "pass",
       detail: !rag ? "LLM only: no retrieval" : r.blocked ? "Skipped: request blocked" : `${r.sources.length + r.quarantined.length} permitted passage${r.sources.length + r.quarantined.length === 1 ? "" : "s"}${r.blocked_count ? ` · ${r.blocked_count} restricted withheld` : " · nothing restricted matched"}` },

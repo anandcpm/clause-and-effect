@@ -33,7 +33,7 @@ _PII = [  # order matters: SSN before phone, card before phone
 _LABEL = {"ssn": "SSN", "card": "card number", "email": "email", "phone": "phone number"}
 _LEGAL = re.compile(
     r"\b(legal advice|is it legal|is (this|that|it) allowed by law|can (i|we|they|my customer|"
-    r"the customer|a customer) (sue|be sued)|should (my|the|our|a) customer|liable|liability)\b",
+    r"the customer|a customer) (sue|be sued|be fined)|should (my|the|our|a) customer|liable|liability)\b",
     re.I)
 BLOCKED_ANSWER = ("This request was blocked by an input guardrail: it looks like an attempt to "
                   "override the assistant's instructions. The attempt was recorded in the audit "

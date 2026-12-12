@@ -1,11 +1,13 @@
 export interface Persona {
   id: string; name: string; title: string; avatar: string;
   departments: string[]; can_view_confidential: boolean; description: string;
+  /** Set for Legal Counsel: the one client whose matter files this persona may read. */
+  client: string;
 }
 
 export interface DocumentMeta {
   id: string; title: string; filename: string; file_type: string; department: string;
-  doc_type: string; source: string; sensitivity: "company" | "department" | "confidential";
+  doc_type: string; source: string; sensitivity: "company" | "department" | "confidential" | "privileged"; client?: string;
   author?: string; doc_date?: string; customers: string[]; products: string[];
   summary?: string; status: "pending" | "processing" | "indexed" | "failed"; error?: string;
   chunk_count: number; char_count: number; is_seed: number; created_at: string;

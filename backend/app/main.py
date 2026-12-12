@@ -34,6 +34,8 @@ async def lifespan(_: FastAPI):
     elif c.repo.list_documents() and (c.store.count() == 0 or c.repo.count_chunks() == 0):
         log.info("Vector collection or keyword index is empty — re-indexing stored documents")
         reindex_all(c)
+    if settings.auto_seed and (added := seed(c, only_changed=True)):
+        log.info("Added or refreshed %d seed documents", added)
     yield
 
 

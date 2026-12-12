@@ -11,6 +11,11 @@ to real companies or people is coincidental. Do not add real confidential data h
 
 Sensitivity levels drive the simulated access control:
 `company` (all employees) · `department` (roles covering that department) · `confidential`
-(executives only).
+(executives only) · `privileged` (one client's matter files, tagged with `client:`; only the
+Legal Counsel assigned to that client, behind an ethical wall).
+
+`matter-*.md` are three client matters handled through the BetterCallAI Attorney Network:
+ACME (commercial contract dispute, BCA-ACME-2026-014), Nova Software (IP
+infringement, BCA-NOVA-2026-021) and Horizon Capital (M&A due diligence, BCA-HZN-2026-007).
 
 Re-seed at any time with `make seed` (or `make reset` to wipe everything first).

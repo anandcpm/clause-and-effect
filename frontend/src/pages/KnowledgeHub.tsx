@@ -41,7 +41,7 @@ function UploadDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
             </label>
           ))}
         </div>
-        <p className="text-xs text-zinc-500">Sensitivity drives simulated access: <b>company</b> = everyone, <b>department</b> = roles covering that department, <b>confidential</b> = executives.</p>
+        <p className="text-xs text-zinc-500">Sensitivity drives simulated access: <b>company</b> = everyone, <b>department</b> = roles covering that department, <b>confidential</b> = executives. Privileged client-matter files can't be uploaded here.</p>
         {error && <p className="text-sm text-rose-600">{error}</p>}
         <div className="flex justify-end gap-2"><button type="button" className="btn-ghost" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!file || busy}>{busy ? "Uploading…" : "Upload & index"}</button></div>
       </form>

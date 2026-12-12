@@ -165,10 +165,18 @@ see every record via `GET /api/audit`; other personas see their own.
 | Customer Success Manager | Customer Success, Customer Support, Sales, Product Management | ✗ |
 | Engineering Manager | Engineering, Product Management, Customer Support | ✗ |
 | Executive | all | ✓ |
+| Legal Counsel · ACME | ACME's `privileged` matter files only (Nova Software and Horizon Capital matters have no counsel persona) | ✗ |
 
-Documents tagged `company` are visible to everyone. Enforcement happens in `Retriever` (Chroma
-`where` filter + Python re-check) and in every document endpoint (`403`). The frontend never
-filters for security.
+Documents tagged `company` are visible to everyone except Legal Counsel. Enforcement happens in
+`Retriever` (Chroma `where` filter + Python re-check), in keyword search (SQL condition +
+re-check) and in every document endpoint (`403`). The frontend never filters for security.
+
+**Client ethical walls.** Matter files carry `sensitivity: privileged` and a `client`. Only the
+Legal Counsel assigned to that client can read them, and a client-scoped persona reads nothing
+else. Executives are outside the wall. Walled-off documents are also left out of every
+withheld/hidden count and return `404` like a missing document (`policy.counts_as_withheld`),
+so their existence is not revealed. The answer cache is keyed by client; uploads cannot be
+`privileged` or carry a `client`. Tests: `backend/tests/test_client_isolation.py`.
 
 ## Provider interfaces
 

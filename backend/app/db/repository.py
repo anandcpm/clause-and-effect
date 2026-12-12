@@ -63,7 +63,7 @@ class Repository:
 
     def list_documents(self, include_content: bool = False) -> list[dict]:
         cols = "*" if include_content else (
-            "id,title,filename,file_type,department,doc_type,source,sensitivity,author,doc_date,"
+            "id,title,filename,file_type,department,doc_type,source,sensitivity,client,author,doc_date,"
             "customers,products,summary,status,error,chunk_count,char_count,is_seed,lifecycle,"
             "superseded_by,created_at,indexed_at")
         with self.db.connect() as c:
@@ -114,7 +114,7 @@ class Repository:
         sql = (
             "SELECT f.chunk_id, f.document_id, f.chunk_index, f.heading, f.text, "
             "-bm25(chunks_fts, 0, 0, 0, 3.0, 1.5, 1.0) AS bm25, "
-            "d.title, d.department, d.doc_type, d.source, d.sensitivity, d.doc_date "
+            "d.title, d.department, d.doc_type, d.source, d.sensitivity, d.client, d.doc_date "
             "FROM chunks_fts f JOIN documents d ON d.id = f.document_id "
             f"WHERE chunks_fts MATCH ? AND d.status = 'indexed' {access_sql} "
             "ORDER BY bm25 DESC LIMIT ?"

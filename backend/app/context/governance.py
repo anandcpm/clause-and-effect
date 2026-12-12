@@ -9,12 +9,14 @@ from __future__ import annotations
 
 from app.permissions.personas import Persona
 
-POLICY_VERSION = "access-policy v1 (simulated)"
+POLICY_VERSION = "access-policy v2 (simulated, client ethical walls)"
 
 
 def access_reason(persona: Persona, meta: dict) -> str:
     sensitivity = meta.get("sensitivity", "department")
     dept = meta.get("department")
+    if sensitivity == "privileged":
+        return f"Client matter: you represent {meta.get('client')}"
     if sensitivity == "company":
         return "Company-wide: every employee"
     if sensitivity == "confidential":
